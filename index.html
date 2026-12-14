@@ -796,13 +796,12 @@ const Nuvem = {
 
   async configurar(){
     const atual = await Salvo.ler(this.CODIGO);
-    if (atual){
-      prompt("Seu código de sincronização. Copie e cole no outro aparelho. Não mostre a ninguém.", this.bonito(atual));
-      return this.sincronizar();
-    }
-    const digitado = prompt("Se já tem um código de outro aparelho, cole aqui.\nPara criar um novo, deixe em branco e toque em OK.", "");
+    const digitado = atual
+      ? prompt("Este é o código deste aparelho. Para usar o de outro aparelho, apague e cole o outro. Não mostre a ninguém.", this.bonito(atual))
+      : prompt("Se já tem um código de outro aparelho, cole aqui.\nPara criar um novo, deixe em branco e toque em OK.", "");
     if (digitado === null) return;
     let codigo = digitado.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    if (atual && (!codigo || codigo === atual)) return this.sincronizar();
     const novo = !codigo;
     if (novo) codigo = this.gerar();
     else if (codigo.length < 24) return aviso("Código incompleto.");
