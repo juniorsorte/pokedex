@@ -495,6 +495,10 @@ body.sem-geracao .s-ger{display:none}
             <small id="modo-sub">Arte real, sombra no que falta</small>
           </button>
           <button class="item" id="ver-ger">Geração: visível</button>
+          <button class="item item-2" id="sync">
+            <span>Sincronizar</span>
+            <small id="sync-sub">Desligado neste aparelho</small>
+          </button>
           <button class="item" id="exportar">Exportar backup</button>
           <button class="item" id="importar">Importar backup</button>
           <input type="file" id="arquivo" accept="application/json" hidden>
@@ -716,7 +720,103 @@ const Salvo = {
         await this.gravar(this.COLECAO, JSON.stringify([...set].sort((a,b)=>a-b)));
         status(true);
       }catch(e){ status(false); }
+      Nuvem.sincronizar();
     }, 250);
+  }
+};
+
+/* ============================================================
+   SINCRONIZAÇÃO — Supabase, sem login: um código secreto
+   liga os aparelhos. Só vai o que mudou desde a última vez
+   (marcados e desmarcados), então um não apaga o outro.
+   ============================================================ */
+
+const Nuvem = {
+  URL:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_sincronizar",
+  CHAVE:"sb_publishable_csevEN_U9LZ7okLJrnhz9g_04ZMNGYh",   // pública por natureza
+  CODIGO:"pokedex.sync.codigo.v1",
+  BASE:"pokedex.sync.base.v1",      // como a nuvem estava na última sincronização
+  _fila:Promise.resolve(),
+
+  mostrar(texto){ $("#sync-sub").textContent = texto; },
+
+  async chamar(corpo){
+    const r = await fetch(this.URL, {
+      method:"POST",
+      headers:{ apikey:this.CHAVE, "Content-Type":"application/json" },
+      body:JSON.stringify(corpo)
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  },
+
+  /* uma sincronização por vez */
+  sincronizar(){
+    this._fila = this._fila.then(()=> this._rodar());
+    return this._fila;
+  },
+
+  async _rodar(){
+    if (!pronto) return;
+    try{
+      const codigo = await Salvo.ler(this.CODIGO);
+      if (!codigo) return;
+      const base    = new Set(JSON.parse(await Salvo.ler(this.BASE) || "[]"));
+      const enviado = new Set(tenho);
+      const resp = await this.chamar({
+        codigo,
+        adicionar:[...enviado].filter(id => !base.has(id) && id >= 1 && id <= TOTAL),
+        remover:  [...base].filter(id => !enviado.has(id))
+      });
+      /* se desligaram ou trocaram o código no meio do caminho, descarta */
+      if (await Salvo.ler(this.CODIGO) !== codigo) return;
+
+      /* o que mudou enquanto a resposta vinha continua valendo */
+      const novo = new Set(resp.tenho);
+      tenho.forEach(id => { if (!enviado.has(id)) novo.add(id); });
+      enviado.forEach(id => { if (!tenho.has(id)) novo.delete(id); });
+
+      const mudou = novo.size !== tenho.size || [...novo].some(id => !tenho.has(id));
+      tenho = novo;
+      await Salvo.gravar(this.BASE, JSON.stringify(resp.tenho));
+      await Salvo.gravar(Salvo.COLECAO, JSON.stringify([...tenho].sort((a,b)=>a-b)));
+      if (mudou) repintar();
+      this.mostrar("Ligado · em dia");
+    }catch(e){
+      this.mostrar("Sem conexão · tento de novo depois");
+    }
+  },
+
+  gerar(){
+    const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32: sem viés com bytes
+    return [...crypto.getRandomValues(new Uint8Array(24))].map(b => letras[b % 32]).join("");
+  },
+
+  bonito: c => c.match(/.{1,4}/g).join("-"),
+
+  async configurar(){
+    const atual = await Salvo.ler(this.CODIGO);
+    if (atual){
+      prompt("Seu código de sincronização. Copie e cole no outro aparelho. Não mostre a ninguém.", this.bonito(atual));
+      return this.sincronizar();
+    }
+    const digitado = prompt("Se já tem um código de outro aparelho, cole aqui.\nPara criar um novo, deixe em branco e toque em OK.", "");
+    if (digitado === null) return;
+    let codigo = digitado.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    const novo = !codigo;
+    if (novo) codigo = this.gerar();
+    else if (codigo.length < 24) return aviso("Código incompleto.");
+
+    try{
+      const resp = await this.chamar({ codigo, criar:novo });
+      if (!resp.encontrado) return aviso("Código não encontrado. Confira e tente de novo.");
+    }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
+
+    await Salvo.gravar(this.BASE, "[]");
+    await Salvo.gravar(this.CODIGO, codigo);
+    await this.sincronizar();
+    if (novo) prompt("Sincronização ligada. Copie este código e cole no outro aparelho:", this.bonito(codigo));
+    else aviso(`Aparelho ligado: ${tenho.size} Pokémon.`);
   }
 };
 
@@ -1400,6 +1500,23 @@ $("#ver-ger").addEventListener("click", async ()=>{
   try{ await Salvo.gravar(GERACAO_KEY, novo ? "sim" : "nao"); }catch(e){}
 });
 
+/* ---------- SINCRONIZAÇÃO ---------- */
+
+function repintar(){
+  grid.querySelectorAll(".card").forEach(c=>{
+    const possuo = tenho.has(+c.dataset.id);
+    c.classList.toggle("own", possuo);
+    c.setAttribute("aria-pressed", possuo);
+  });
+  contar();
+  filtrar();
+  if (!$("#ficha").hidden) pintarBotaoFicha();
+}
+
+$("#sync").addEventListener("click", ()=>{ abrirMenu(false); Nuvem.configurar(); });
+document.addEventListener("visibilitychange", ()=>{ if (!document.hidden) Nuvem.sincronizar(); });
+window.addEventListener("online", ()=> Nuvem.sincronizar());
+
 /* ---------- BACKUP ---------- */
 
 $("#exportar").addEventListener("click", ()=>{
@@ -1493,6 +1610,11 @@ $("#arquivo").addEventListener("change", async e=>{
     pronto = true;
     ["#busca","#geracao","#tipo","#sortear"].forEach(s => $(s).disabled = false);
     status(true);
+
+    if (await Salvo.ler(Nuvem.CODIGO)){
+      Nuvem.mostrar("Sincronizando…");
+      Nuvem.sincronizar();
+    }
 
   }catch(err){
     $("#tela").innerHTML =
