@@ -483,6 +483,180 @@ body.sem-geracao .s-ger{display:none}
 .carta .c-preco{font:600 13px "IBM Plex Mono",monospace;margin-top:4px}
 .carta .c-faixa{font:500 11px "IBM Plex Mono",monospace;color:var(--muted)}
 .cartas-vazio{padding:40px 0;text-align:center;color:var(--muted)}
+
+/* aba Desejos: as mesmas cartas da aba Cartas, mas cada uma é um botão */
+.d-form{display:flex;gap:8px;flex:1 1 320px}
+.d-form .search{flex:1 1 auto}
+.d-form .primario{padding:10px 16px;font-size:13px}
+button.carta{font:inherit;text-align:left;cursor:pointer;width:100%}
+.carta.sem-imagem img{object-fit:contain;padding:14%;background:var(--surface-2)}
+.carta .c-situacao{font-size:11px;color:var(--muted)}
+.carta .c-situacao.ja{color:var(--amarelo)}
+
+/* ============================================================
+   CADA POKÉMON VIRA UMA CARTA
+   falta    = bolso vazio de fichário, com a sombra
+   tenho    = moldura na cor do tipo, com brilho holográfico
+   escolhi  = a imagem da carta que você tem
+   ============================================================ */
+
+.marca{display:flex;align-items:center;gap:10px}
+.toast{z-index:70}   /* aparece por cima das janelas de carta */
+
+.card{gap:3px}
+.card .art{
+  aspect-ratio:63/88;margin:5px 0 3px;border-radius:8px;overflow:hidden;isolation:isolate;
+  background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.012));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);
+  transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s;
+}
+/* a "janela" da arte dentro da carta */
+.card .foto,.card .silh{top:12%;left:9%;width:82%;height:76%}
+
+/* moldura: as duas cores do tipo, como a borda de uma carta */
+.card.own .art,.grande{
+  background:
+    radial-gradient(120% 65% at 50% 40%,rgba(255,255,255,.42),transparent 62%),
+    linear-gradient(160deg,color-mix(in srgb,var(--c) 75%,#fff) 0%,var(--c) 42%,color-mix(in srgb,var(--c2) 78%,#000) 100%);
+}
+.card.own .art{
+  box-shadow:
+    inset 0 0 0 2px rgba(255,255,255,.3),
+    inset 0 0 0 5px color-mix(in srgb,var(--c) 65%,#000),
+    0 12px 26px -16px var(--c);
+}
+/* modo cor do tipo: a silhueta fica clara para aparecer sobre a moldura */
+body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+
+/* a carta escolhida cobre a moldura quando a imagem chega */
+.carta-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.card.carregou .art{background:#0B0E14;box-shadow:0 12px 26px -16px var(--c)}
+.card.carregou .foto,.card.carregou .silh{visibility:hidden}
+
+/* brilho: reflexo que segue o ponteiro + arco-íris holográfico */
+.card.own .art::before,.card.own .art::after,
+.grande::before,.grande::after{
+  content:"";position:absolute;pointer-events:none;z-index:3;
+}
+.card.own .art::before,.grande::before{
+  inset:0;
+  background:radial-gradient(circle at var(--mx,30%) var(--my,18%),rgba(255,255,255,.55),rgba(255,255,255,0) 52%);
+  mix-blend-mode:overlay;opacity:.45;transition:opacity .3s;
+}
+.card.own .art::after,.grande::after{
+  inset:-40% -70%;
+  background:linear-gradient(115deg,transparent 33%,rgba(255,64,160,.6) 40%,rgba(255,226,64,.6) 45%,
+    rgba(64,255,190,.6) 50%,rgba(64,170,255,.6) 55%,rgba(190,96,255,.6) 60%,transparent 67%);
+  mix-blend-mode:color-dodge;opacity:.22;
+  transform:translateX(calc(var(--hx,0) * 70%));
+  transition:transform .25s ease-out,opacity .3s;
+}
+@media (hover:hover){
+  .card.own:hover .art{transform:perspective(700px) rotateX(var(--ry,0deg)) rotateY(var(--rx,0deg)) scale(1.04)}
+  .card.own:hover .art::before{opacity:.95}
+  .card.own:hover .art::after{opacity:.5}
+}
+/* no celular não há ponteiro: o brilho passa sozinho nas cartas escolhidas */
+@media (hover:none){
+  .card.tem-carta .art::after{animation:holo 7s ease-in-out infinite;animation-delay:var(--d,0s)}
+}
+@keyframes holo{0%,100%{transform:translateX(-32%)}50%{transform:translateX(32%)}}
+
+/* a carta vira ao entrar na coleção ou ao trocar de imagem */
+.card.vira .art{animation:vira .75s cubic-bezier(.2,.8,.2,1)}
+@keyframes vira{
+  0%{transform:perspective(700px) rotateY(-110deg) scale(.9);filter:brightness(1.8)}
+  60%{filter:brightness(1.15)}
+  100%{transform:none;filter:none}
+}
+
+/* ---------- ESCOLHER A CARTA ---------- */
+
+.box.largo{max-width:620px;text-align:left}
+.e-topo{padding-right:28px}
+.e-titulo{font-family:var(--fonte-tema);font-weight:400;font-size:20px;line-height:1.25;letter-spacing:.01em}
+.e-sub{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-top:7px;letter-spacing:.07em;text-transform:uppercase}
+.e-barra{display:flex;margin:16px 0 12px}
+.e-barra .search{flex:1 1 auto;padding:10px 15px;font-size:13px}
+.e-grade{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 10px;
+  max-height:min(56vh,540px);overflow:auto;padding:3px 3px 6px;overscroll-behavior:contain;
+}
+.e-grade:empty{display:none}
+.opcao{
+  display:flex;flex-direction:column;gap:6px;background:none;border:0;padding:0;
+  color:var(--muted);cursor:pointer;text-align:left;
+  font:500 10.5px/1.3 "IBM Plex Mono",monospace;
+}
+.opcao[hidden],.opcao-item[hidden]{display:none}
+.opcao-item{position:relative}
+.opcao-item .opcao{width:100%}
+
+/* coração no canto da carta: põe ou tira da lista de desejos */
+.coracao{
+  position:absolute;top:5px;right:5px;z-index:2;width:30px;height:30px;padding:0;
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;
+  background:rgba(11,14,20,.72);border:1px solid rgba(255,255,255,.18);
+  transition:transform .15s,background .15s;
+}
+.coracao svg{width:17px;height:17px}
+.coracao path{fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.coracao:hover{transform:scale(1.1)}
+.coracao[aria-pressed="true"]{background:#fff;border-color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.coracao[aria-pressed="true"] path{fill:#ff3b5c;stroke:#ff3b5c}
+.coracao:focus-visible{outline:2px solid #6EA8FF;outline-offset:2px}
+.opcao .capa{
+  position:relative;display:block;width:100%;aspect-ratio:63/88;border-radius:6px;overflow:hidden;
+  background:var(--surface-2);box-shadow:0 0 0 1px var(--line);transition:transform .18s,box-shadow .18s;
+}
+.opcao .capa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.opcao.sem-imagem .capa img{display:none}
+.opcao.sem-imagem .capa::after{
+  content:"sem imagem";position:absolute;inset:0;display:grid;place-items:center;
+  font-size:10px;color:var(--ghost);
+}
+.opcao:hover .capa{transform:translateY(-2px);box-shadow:0 0 0 1px var(--line-2),0 12px 24px -12px rgba(0,0,0,.9)}
+.opcao[aria-pressed="true"]{color:var(--text)}
+.opcao[aria-pressed="true"] .capa{box-shadow:0 0 0 2px var(--amarelo)}
+.opcao:focus-visible{outline:2px solid #6EA8FF;outline-offset:3px;border-radius:6px}
+.e-msg{padding:26px 6px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6}
+.e-pe{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.e-pe small{font-family:"IBM Plex Mono",monospace;font-size:10px;color:var(--muted)}
+
+/* ---------- A CARTA EM TAMANHO GRANDE ---------- */
+
+.grande{
+  position:relative;width:min(280px,68vw);aspect-ratio:63/88;margin:4px auto 16px;
+  border-radius:14px;overflow:hidden;isolation:isolate;touch-action:none;cursor:grab;
+  box-shadow:
+    inset 0 0 0 3px rgba(255,255,255,.3),
+    inset 0 0 0 8px color-mix(in srgb,var(--c) 65%,#000),
+    0 26px 60px -26px var(--c);
+  transform:perspective(900px) rotateX(var(--ry,0deg)) rotateY(var(--rx,0deg));
+  transition:transform .4s cubic-bezier(.2,.8,.2,1);
+}
+.grande.mexendo{transition:transform .06s linear}
+.grande::before{opacity:.75}
+.grande::after{opacity:.38}
+.grande .v-arte{
+  position:absolute;top:12%;left:8%;width:84%;height:72%;object-fit:contain;
+  filter:drop-shadow(0 10px 26px rgba(0,0,0,.35));
+}
+.grande .v-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;opacity:0;transition:opacity .3s}
+.grande.carregou{background:#0B0E14;box-shadow:0 26px 60px -26px var(--c)}
+.grande.carregou .v-img{opacity:1}
+.grande.carregou .v-arte{visibility:hidden}
+
+/* ---------- ADICIONAR PELO CÓDIGO DA CARTA ---------- */
+
+.btn-codigo{padding:10px 15px;font-size:13px}
+.c-topo{padding:0 22px}
+.c-barra{gap:8px}
+.c-barra .primario{padding:10px 16px;font-size:13px}
+.c-msg{padding:12px 4px 4px}
+.c-res{margin-top:4px}
+.grande.c-carta{width:min(210px,56vw);margin-bottom:12px}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -491,7 +665,9 @@ body.sem-geracao .s-ger{display:none}
 <header class="top">
   <div class="inner">
     <div class="brand">
-      <h1>Pokédex do J</h1>
+      <div class="marca">
+        <h1>Pokédex do J</h1>
+      </div>
       <div class="perfil">
         <button class="primario" id="sortear" disabled>Sortear</button>
         <button class="avatar" id="avatar" aria-haspopup="true" aria-expanded="false" aria-label="Perfil">J</button>
@@ -526,6 +702,24 @@ body.sem-geracao .s-ger{display:none}
       <button class="chip" role="tab" id="aba-fichario" data-aba="fichario" aria-selected="true">Fichário</button>
       <button class="chip" role="tab" id="aba-maos" data-aba="maos" aria-selected="false">Em mãos</button>
       <button class="chip" role="tab" id="aba-cartas" data-aba="cartas" aria-selected="false">Cartas</button>
+      <button class="chip" role="tab" id="aba-desejos" data-aba="desejos" aria-selected="false">Desejos</button>
+    </div>
+
+    <div id="desejos-topo" hidden>
+      <div class="count"><b id="d-total">0</b><span id="d-rotulo">cartas na lista de desejos</span></div>
+      <div class="hint">
+        <span>Faltam na Pokédex <i id="d-faltam">0</i></span>
+        <span>Sincroniza com o mesmo código da coleção</span>
+      </div>
+      <div class="controls">
+        <form class="d-form" id="d-form">
+          <input type="search" id="d-busca" class="search" list="d-pokemon" placeholder="Nome ou número do Pokémon"
+                 aria-label="Pokémon que você quer" autocomplete="off" enterkeyhint="search" disabled>
+          <button class="primario" type="submit" id="d-ver" disabled>Ver cartas</button>
+        </form>
+        <datalist id="d-pokemon"></datalist>
+        <button class="ghost btn-codigo" id="d-codigo" disabled>Código da carta</button>
+      </div>
     </div>
 
     <div id="cartas-topo" hidden>
@@ -556,6 +750,7 @@ body.sem-geracao .s-ger{display:none}
 
     <div class="controls">
       <input type="search" id="busca" class="search" placeholder="Buscar por nome ou número…" autocomplete="off" disabled>
+      <button class="ghost btn-codigo" id="codigo-abrir" disabled>Código da carta</button>
       <div class="filters" role="tablist">
         <button class="chip" role="tab" data-filter="all" aria-selected="true">Todos</button>
         <button class="chip" role="tab" data-filter="own" aria-selected="false">Tenho</button>
@@ -578,6 +773,13 @@ body.sem-geracao .s-ger{display:none}
 <div class="wrap" id="cartas-wrap" hidden>
   <main class="grid cartas-grid" id="cartas-grid"></main>
   <div class="cartas-vazio" id="cartas-vazio" hidden>Nenhuma carta encontrada.</div>
+</div>
+
+<div class="wrap" id="desejos-wrap" hidden>
+  <main class="grid cartas-grid" id="desejos-grid"></main>
+  <div class="cartas-vazio" id="desejos-vazio" hidden>
+    Sua lista de desejos está vazia.<br>Busque um Pokémon acima e toque nas cartas que você quer, ou use o código impresso na carta.
+  </div>
 </div>
 
 <div class="wrap" id="dex-wrap">
@@ -638,6 +840,79 @@ body.sem-geracao .s-ger{display:none}
     </div>
 
     <div class="lojas" id="f-lojas"></div>
+  </div>
+</div>
+
+<!-- a carta que você tem, em tamanho grande -->
+<div class="modal" id="visor" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-label="Sua carta">
+    <button class="fechar" id="v-fechar" aria-label="Fechar">×</button>
+
+    <div class="grande" id="v-carta">
+      <img class="v-arte" id="v-arte" alt="">
+      <img class="v-img" id="v-img" alt="">
+    </div>
+    <div class="s-num"  id="v-num"></div>
+    <div class="s-nome" id="v-nome"></div>
+    <div class="s-ger"  id="v-info"></div>
+    <div class="tags"   id="v-tags"></div>
+
+    <div class="acoes">
+      <button class="primario" id="v-trocar">Trocar carta</button>
+      <button class="ghost" id="v-tirar">Tirar da coleção</button>
+    </div>
+
+    <div class="lojas" id="v-lojas"></div>
+  </div>
+</div>
+
+<!-- escolher qual carta do Pokémon você tem -->
+<div class="modal" id="escolha" hidden>
+  <div class="box largo" role="dialog" aria-modal="true" aria-labelledby="e-titulo">
+    <button class="fechar" id="e-fechar" aria-label="Fechar">×</button>
+    <div class="e-topo">
+      <div class="e-titulo" id="e-titulo"></div>
+      <div class="e-sub" id="e-sub"></div>
+    </div>
+    <div class="e-barra">
+      <input type="search" id="e-busca" class="search" placeholder="Filtrar por coleção ou número…" autocomplete="off">
+    </div>
+    <div class="e-msg" id="e-msg" hidden></div>
+    <div class="e-grade" id="e-grade"></div>
+    <div class="e-pe">
+      <small>Imagens: TCGdex (português) · reserva: pokemontcg.io e Limitless</small>
+      <button class="ghost" id="e-sem">Sem carta específica</button>
+    </div>
+  </div>
+</div>
+
+<!-- adicionar a carta digitando o código impresso nela -->
+<div class="modal" id="codigo" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="c-titulo">
+    <button class="fechar" id="c-fechar" aria-label="Fechar">×</button>
+    <div class="c-topo">
+      <div class="e-titulo" id="c-titulo">Adicionar pelo código</div>
+      <div class="e-sub" id="c-sub"></div>
+    </div>
+    <form class="e-barra c-barra" id="c-form">
+      <input type="search" id="c-input" class="search" placeholder="Ex.: PBL EN 002/084" aria-label="Código da carta"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+      <button class="primario" type="submit">Buscar</button>
+    </form>
+    <div class="e-msg c-msg" id="c-msg"></div>
+    <div class="c-res" id="c-res" hidden>
+      <div class="grande c-carta" id="c-carta">
+        <img class="v-arte" id="c-arte" alt="">
+        <img class="v-img" id="c-img" alt="">
+      </div>
+      <div class="s-num"  id="c-num"></div>
+      <div class="s-nome" id="c-nome"></div>
+      <div class="s-ger"  id="c-info"></div>
+      <div class="acoes">
+        <button class="primario" id="c-add">Adicionar</button>
+        <button class="ghost" id="c-desejo">Lista de desejos</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -797,6 +1072,7 @@ function trocarColecao(id, set){
 
 const Nuvem = {
   URL:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_sincronizar",
+  URL_DESEJOS:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_desejos",
   CHAVE:"sb_publishable_csevEN_U9LZ7okLJrnhz9g_04ZMNGYh",   // pública por natureza
   CODIGO:"pokedex.sync.codigo.v1",
   /* como a nuvem estava na última sincronização: DEXES[id].BASE, um por Pokédex */
@@ -804,8 +1080,8 @@ const Nuvem = {
 
   mostrar(texto){ $("#sync-sub").textContent = texto; },
 
-  async chamar(corpo){
-    const r = await fetch(this.URL, {
+  async chamar(corpo, url = this.URL){
+    const r = await fetch(url, {
       method:"POST",
       headers:{ apikey:this.CHAVE, "Content-Type":"application/json" },
       body:JSON.stringify(corpo)
@@ -828,6 +1104,7 @@ const Nuvem = {
       for (const id of Object.keys(DEXES)){
         if (!await this._rodarDex(id, codigo)) return;
       }
+      if (!await this._rodarDesejos(codigo)) return;
       this.mostrar("Ligado · em dia");
     }catch(e){
       this.mostrar("Sem conexão · tento de novo depois");
@@ -862,6 +1139,37 @@ const Nuvem = {
     return true;
   },
 
+  /* a lista de desejos vai numa tabela própria (cartas, não números),
+     com a mesma ideia: só manda o que mudou desde a última vez */
+  async _rodarDesejos(codigo){
+    const base    = new Set(JSON.parse(await Salvo.ler(Desejos.BASE) || "[]"));
+    const enviado = new Map(desejos);
+    const resp = await this.chamar({
+      codigo,
+      adicionar:[...enviado].filter(([k]) => !base.has(k)).map(([, d]) => d),
+      remover:  [...base].filter(k => !enviado.has(k))
+    }, this.URL_DESEJOS);
+    if (await Salvo.ler(this.CODIGO) !== codigo) return false;
+    if (!resp.encontrado) return true;   // código sem coleção na nuvem: nada a juntar
+
+    const nuvem = resp.desejos || {};
+    const novo = new Map();
+    for (const d of Object.values(nuvem)){
+      const limpo = Desejos.limpar(d);
+      if (limpo) novo.set(chaveDesejo(limpo), limpo);
+    }
+    /* o que mudou enquanto a resposta vinha continua valendo */
+    desejos.forEach((d, k) => { if (!enviado.has(k)) novo.set(k, d); });
+    enviado.forEach((d, k) => { if (!desejos.has(k)) novo.delete(k); });
+
+    const mudou = novo.size !== desejos.size || [...novo.keys()].some(k => !desejos.has(k));
+    desejos = novo;
+    await Salvo.gravar(Desejos.BASE, JSON.stringify(Object.keys(nuvem)));
+    await Salvo.gravar(Desejos.LISTA, JSON.stringify([...novo.values()]));
+    if (mudou) Desejos.pintar();
+    return true;
+  },
+
   gerar(){
     const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32: sem viés com bytes
     return [...crypto.getRandomValues(new Uint8Array(24))].map(b => letras[b % 32]).join("");
@@ -887,10 +1195,11 @@ const Nuvem = {
     }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
 
     for (const { BASE } of Object.values(DEXES)) await Salvo.gravar(BASE, "[]");
+    await Salvo.gravar(Desejos.BASE, "[]");
     await Salvo.gravar(this.CODIGO, codigo);
     await this.sincronizar();
     if (novo) prompt("Sincronização ligada. Copie este código e cole no outro aparelho:", this.bonito(codigo));
-    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos.`);
+    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos, ${desejos.size} nos desejos.`);
   }
 };
 
@@ -1021,6 +1330,8 @@ function montar(){
       tipos.map(t => `${t} ${TIPO_PT[t]}`).join(" ")
     ).toLowerCase();
     c.style.setProperty("--c", CORES[tipos[0]]);
+    c.style.setProperty("--c2", CORES[tipos[1] ?? tipos[0]]);          // moldura em duas cores
+    c.style.setProperty("--d", (-(id * .37) % 7).toFixed(2) + "s");    // brilho fora de compasso
     c.setAttribute("aria-pressed","false");
     c.setAttribute("aria-label", `${nome}, ${pad(id)}, geração ${g}`);
     c.innerHTML =
@@ -1130,21 +1441,24 @@ grid.addEventListener("click", e=>{
   /* no modo jogo o toque abre a ficha; marcar é feito lá dentro */
   if (document.body.classList.contains("modo-jogo")){ abrirFicha(id); return; }
 
-  const possuo = !tenho.has(id);
+  /* o que falta é marcado e já pergunta qual carta é;
+     o que já tenho abre a carta grande (tirar fica lá dentro) */
+  if (tenho.has(id)) Visor.abrir(id);
+  else { marcar(id); Escolha.abrir(id); }
+});
 
-  if (possuo){
-    tenho.add(id);
-    card.classList.remove("pulse");
-    void card.offsetWidth;
-    card.classList.add("pulse");
-  } else tenho.delete(id);
-
-  card.classList.toggle("own", possuo);
-  card.setAttribute("aria-pressed", possuo);
-
-  Salvo.colecao(tenho);
-  contar();
-  if (filtro.estado !== "all") filtrar();
+/* brilho e inclinação seguindo o mouse (no celular o brilho anda sozinho) */
+let quadroBrilho = 0;
+grid.addEventListener("pointermove", e=>{
+  if (e.pointerType !== "mouse") return;
+  const c = e.target.closest(".card.own");
+  if (!c) return;
+  cancelAnimationFrame(quadroBrilho);
+  quadroBrilho = requestAnimationFrame(() => inclinar(c, c.querySelector(".art"), e, 18));
+});
+grid.addEventListener("pointerout", e=>{
+  const c = e.target.closest(".card");
+  if (c && !c.contains(e.relatedTarget)){ cancelAnimationFrame(quadroBrilho); soltar(c); }
 });
 
 /* só os chips de filtro: os de aba (Fichário, Em mãos, Cartas) têm a mesma classe */
@@ -1312,6 +1626,10 @@ $("#fechar").addEventListener("click", fecharModal);
 $("#modal").addEventListener("click", e => { if (e.target.id === "modal") fecharModal(); });
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  /* fecha só a janela de cima: escolher a carta fica por cima da carta grande */
+  if (!$("#codigo").hidden){ Codigo.fechar(); return; }
+  if (!$("#escolha").hidden){ Escolha.fechar(); return; }
+  if (!$("#visor").hidden){ Visor.fechar(); return; }
   fecharModal();
   fecharFicha();
   abrirMenu(false);
@@ -1319,19 +1637,9 @@ document.addEventListener("keydown", e => {
 
 $("#marcar").addEventListener("click", e=>{
   const id = +e.target.dataset.id;
-  tenho.add(id);
-  Salvo.colecao(tenho);
-
-  const card = grid.querySelector(`.card[data-id="${id}"]`);
-  if (card){
-    card.classList.add("own");
-    card.setAttribute("aria-pressed","true");
-  }
-  contar();
-  if (filtro.estado !== "all") filtrar();
-
+  marcar(id);
   $("#modal").hidden = true;
-  aviso("Marcado como seu.");
+  Escolha.abrir(id);
 });
 
 /* ============================================================
@@ -1440,20 +1748,15 @@ $("#f-fechar").addEventListener("click", fecharFicha);
 $("#ficha").addEventListener("click", e => { if (e.target.id === "ficha") fecharFicha(); });
 
 $("#f-marcar").addEventListener("click", ()=>{
-  const possuo = !tenho.has(fichaId);
-  possuo ? tenho.add(fichaId) : tenho.delete(fichaId);
-  Salvo.colecao(tenho);
-
-  const card = grid.querySelector(`.card[data-id="${fichaId}"]`);
-  if (card){
-    card.classList.toggle("own", possuo);
-    card.setAttribute("aria-pressed", possuo);
+  const id = fichaId;
+  if (tenho.has(id)){
+    desmarcar(id);
+    aviso("Tirado da coleção.");
+  } else {
+    marcar(id);
+    Escolha.abrir(id);
   }
-  contar();
-  if (filtro.estado !== "all") filtrar();
-
   pintarBotaoFicha();
-  aviso(possuo ? "Marcado como seu." : "Tirado da coleção.");
 });
 
 /* ---------- PERFIL: nome e cor do avatar ---------- */
@@ -1578,11 +1881,7 @@ $("#ver-ger").addEventListener("click", async ()=>{
 /* ---------- SINCRONIZAÇÃO ---------- */
 
 function repintar(){
-  grid.querySelectorAll(".card").forEach(c=>{
-    const possuo = tenho.has(+c.dataset.id);
-    c.classList.toggle("own", possuo);
-    c.setAttribute("aria-pressed", possuo);
-  });
+  grid.querySelectorAll(".card").forEach(pintarCard);
   contar();
   filtrar();
   if (!$("#ficha").hidden) pintarBotaoFicha();
@@ -1601,7 +1900,8 @@ const resumoDex = (id, n) => id === "maos" ? `${n} em mãos` : `${n} no Fichári
 $("#exportar").addEventListener("click", ()=>{
   const backup = { app:"pokedex-do-j", versao:3, exportadoEm:new Date().toISOString(),
                    total:colecoes.fichario.size, tenho:emOrdem(colecoes.fichario),
-                   maos:emOrdem(colecoes.maos), sorteios };
+                   maos:emOrdem(colecoes.maos), sorteios, cartas:escolhas,
+                   desejos:[...desejos.values()] };
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
   const a = document.createElement("a");
   a.href = url;
@@ -1628,12 +1928,25 @@ $("#arquivo").addEventListener("change", async e=>{
 
     const trocas = Object.entries(novas).map(([id, ids]) =>
       `${DEXES[id].nome}: ${colecoes[id].size} agora → ${ids.length} do backup`);
+    /* a lista de desejos só vem em backups feitos depois que ela existe */
+    const novosDesejos = Array.isArray(d.desejos) ? d.desejos.map(Desejos.limpar).filter(Boolean) : null;
+    if (novosDesejos) trocas.push(`Desejos: ${desejos.size} agora → ${novosDesejos.length} do backup`);
     if (!confirm(`O backup vai substituir:\n${trocas.join("\n")}\n\nContinuar?`)) return;
+
+    if (novosDesejos){
+      desejos = new Map(novosDesejos.map(x => [chaveDesejo(x), x]));
+      Desejos.salvar();
+      Desejos.pintar();
+    }
 
     for (const [id, ids] of Object.entries(novas)){
       trocarColecao(id, new Set(ids));
       Salvo.colecao(colecoes[id], id);
+      /* cartas escolhidas só vêm em backups feitos depois que a escolha de carta existe */
+      const c = d.cartas?.[id];
+      if (c && typeof c === "object") escolhas[id] = { ...c };
     }
+    salvarEscolhas();
 
     if (Array.isArray(d.sorteios)){
       sorteios = d.sorteios;
@@ -1647,6 +1960,622 @@ $("#arquivo").addEventListener("change", async e=>{
     aviso("Arquivo inválido. Use um JSON exportado por aqui.");
   }finally{ e.target.value = ""; }
 });
+
+/* ============================================================
+   A CARTA QUE VOCÊ TEM
+   ------------------------------------------------------------
+   Ao marcar um Pokémon você escolhe qual carta dele tem.
+   A imagem vem da TCGdex em português; se o servidor dela
+   falhar, tenta a mesma carta em inglês (pokemontcg.io e depois
+   Limitless); se nada abrir, fica a arte oficial dentro da
+   moldura do tipo.
+   As escolhas ficam neste aparelho: a nuvem só guarda os
+   números marcados.
+   ============================================================ */
+
+/* as chaves ainda dizem "teste" porque nasceram na página de teste:
+   mudar o nome faria sumir as cartas que já foram escolhidas */
+const ESCOLHAS_KEY = "pokedex.teste.cartas.v1";
+const SETS_KEY     = "pokedex.teste.colecoesTcg.v1";
+const TCG_API      = "https://api.tcgdex.net/v2/pt";
+
+/* coleção na TCGdex → mesma coleção no pokemontcg.io.
+   Montada uma vez a partir dos dados públicos dos dois projetos
+   e conferida imagem a imagem; coleção nova sem par fica só em português. */
+const TCG_EN = {"30th":"me55","30th-c":"me55c","base1":"base1","base2":"base2","base3":"base3","bw1":"bw1","bw10":"bw10","bw11":"bw11","bw2":"bw2","bw3":"bw3","bw4":"bw4","bw5":"bw5","bw6":"bw6","bw7":"bw7","bw8":"bw8","bw9":"bw9","cel25":"cel25","cel25cc":"cel25c","col1":"col1","dc1":"dc1","det1":"det1","dp1":"dp1","dp2":"dp2","dp3":"dp3","dv1":"dv1","ex1":"ex1","ex10":"ex10","ex7":"ex7","ex8":"ex8","ex9":"ex9","g1":"g1","hgss1":"hgss1","hgss2":"hgss2","hgss3":"hgss3","hgss4":"hgss4","me01":"me1","me02":"me2","me02.5":"me2pt5","me03":"me3","me04":"me4","me05":"me5","me06":"me6","sm1":"sm1","sm10":"sm10","sm11":"sm11","sm115":"sm115","sm12":"sm12","sm2":"sm2","sm3":"sm3","sm3.5":"sm35","sm4":"sm4","sm5":"sm5","sm6":"sm6","sm7":"sm7","sm7.5":"sm75","sm8":"sm8","sm9":"sm9","sma":"sma","smp":"smp","sv01":"sv1","sv02":"sv2","sv03":"sv3","sv03.5":"sv3pt5","sv04":"sv4","sv04.5":"sv4pt5","sv05":"sv5","sv06":"sv6","sv06.5":"sv6pt5","sv07":"sv7","sv08":"sv8","sv08.5":"sv8pt5","sv09":"sv9","sv10":"sv10","sv10.5b":"zsv10pt5","sv10.5w":"rsv10pt5","sve":"sve","svp":"svp","swsh1":"swsh1","swsh10":"swsh10","swsh10.5":"pgo","swsh10tg":"swsh10tg","swsh11":"swsh11","swsh11tg":"swsh11tg","swsh12":"swsh12","swsh12.5":"swsh12pt5","swsh12.5gg":"swsh12pt5gg","swsh12tg":"swsh12tg","swsh2":"swsh2","swsh3":"swsh3","swsh3.5":"swsh35","swsh4":"swsh4","swsh4.5":"swsh45","swsh4.5sv":"swsh45sv","swsh5":"swsh5","swsh6":"swsh6","swsh7":"swsh7","swsh8":"swsh8","swsh9":"swsh9","swsh9tg":"swsh9tg","swshp":"swshp","xy0":"xy0","xy1":"xy1","xy10":"xy10","xy11":"xy11","xy12":"xy12","xy2":"xy2","xy3":"xy3","xy4":"xy4","xy5":"xy5","xy6":"xy6","xy7":"xy7","xy8":"xy8","xy9":"xy9"};
+
+/* coleção na TCGdex → sigla impressa na carta (o "PBL" de "PBL EN 002/084").
+   A Limitless TCG guarda as imagens em inglês por essa sigla e tem as coleções
+   novas antes de todo mundo. Só entram as siglas conferidas com imagem; a
+   Coleção Clássica de 30 Anos fica de fora porque divide a sigla 30C com a
+   Celebração de 30 Anos e os números se misturariam. */
+const TCG_SIGLA = {"30th":"30C","bw1":"BLW","bw10":"PLB","bw11":"LTR","bw3":"NVI","bw4":"NXD","bw5":"DEX","bw6":"DRX","bw7":"BCR","bw8":"PLS","bw9":"PLF","cel25":"CEL","dc1":"DCR","det1":"DET","dp1":"DP","dv1":"DRV","g1":"GEN","hgss1":"HS","hgss2":"UL","me01":"MEG","me02":"PFL","me02.5":"ASC","me03":"POR","me04":"CRI","me05":"PBL","me06":"DLR","mee":"MEE","mep":"MEP","sm1":"SUM","sm10":"UNB","sm11":"UNM","sm115":"HIF","sm12":"CEC","sm2":"GRI","sm3":"BUS","sm3.5":"SLG","sm4":"CIN","sm5":"UPR","sm6":"FLI","sm7":"CES","sm7.5":"DRM","sm8":"LOT","sm9":"TEU","smp":"SMP","sv01":"SVI","sv02":"PAL","sv03":"OBF","sv03.5":"MEW","sv04":"PAR","sv04.5":"PAF","sv05":"TEF","sv06":"TWM","sv06.5":"SFA","sv07":"SCR","sv08":"SSP","sv08.5":"PRE","sv09":"JTG","sv10":"DRI","sv10.5b":"BLK","sv10.5w":"WHT","sve":"SVE","svp":"SVP","swsh1":"SSH","swsh10":"ASR","swsh10.5":"PGO","swsh11":"LOR","swsh12":"SIT","swsh12.5":"CRZ","swsh2":"RCL","swsh3":"DAA","swsh3.5":"CPA","swsh4":"VIV","swsh4.5":"SHF","swsh5":"BST","swsh6":"CRE","swsh7":"EVS","swsh8":"FST","swsh9":"BRS","xy0":"KSS","xy1":"XY","xy10":"FCO","xy11":"STS","xy12":"EVO","xy2":"FLF","xy3":"FFI","xy4":"PHF","xy5":"PRC","xy6":"ROS","xy7":"AOR","xy8":"BKT","xy9":"BKP"};
+
+/* { fichario:{ 25:{id:"sv03.5-025", img:"https://assets.tcgdex.net/pt/sv/sv03.5/025"} }, maos:{…} } */
+let escolhas = { fichario:{}, maos:{} };
+
+async function lerEscolhas(){
+  try{
+    const d = JSON.parse(await Salvo.ler(ESCOLHAS_KEY) || "{}");
+    escolhas = { fichario:{ ...d.fichario }, maos:{ ...d.maos } };
+  }catch(e){}
+}
+function salvarEscolhas(){
+  Salvo.gravar(ESCOLHAS_KEY, JSON.stringify(escolhas)).catch(()=>{});
+}
+
+/* a carta escolhida para um Pokémon que está marcado na Pokédex aberta */
+function escolhaDe(id){
+  const ref = tenho.has(id) ? escolhas[dexAtual][id] : null;
+  return ref && typeof ref.id === "string" ? ref : null;
+}
+
+/* "sv03.5-004" → coleção "sv03.5", número "004" */
+const setDaCarta = id => id.slice(0, id.lastIndexOf("-"));
+const numDaCarta = id => id.slice(id.lastIndexOf("-") + 1);
+const ehPocket   = set => /^(?:[AB]\d|P-A$)/.test(set);   // TCG Pocket: só existe no jogo
+
+/* endereços da imagem, na ordem em que vale tentar */
+function urlsDaCarta(ref, grande){
+  const urls = [];
+  if (ref.img) urls.push(`${ref.img}/${grande ? "high" : "low"}.webp`);
+  const set = setDaCarta(ref.id), n = numDaCarta(ref.id);
+  const en = TCG_EN[set];
+  if (en){
+    const num = /^\d+$/.test(n) ? String(+n) : n;      // "004" → "4"; "TG01" fica igual
+    urls.push(`https://images.pokemontcg.io/${en}/${num}${grande ? "_hires" : ""}.png`);
+  }
+  const sigla = TCG_SIGLA[set];
+  if (sigla && /^\d+$/.test(n)){                        // "2" ou "002" → "PBL_002"
+    urls.push(`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${sigla}/${sigla}_${n.padStart(3, "0")}_R_EN_${grande ? "LG" : "SM"}.png`);
+  }
+  return urls;
+}
+
+/* o pokemontcg.io responde carta que não existe com o VERSO da carta
+   (status 404, mas é uma imagem válida e o navegador mostra).
+   O verso tem sempre 640×892; nenhuma carta de verdade tem esse tamanho. */
+const ehVerso = img => img.naturalWidth === 640 && img.naturalHeight === 892;
+
+/* tenta cada endereço na ordem; ok() quando abrir, falhou() se nenhum abrir */
+function carregarImagem(img, urls, falhou, ok){
+  let i = 0;
+  const proximo = () => {
+    if (++i < urls.length) img.src = urls[i];
+    else { img.onload = img.onerror = null; img.removeAttribute("src"); falhou?.(); }
+  };
+  img.onload  = () => ehVerso(img) ? proximo() : ok?.();
+  img.onerror = proximo;
+  if (urls.length) img.src = urls[0];
+  else falhou?.();
+}
+
+/* estado visual de um quadrado: falta, tenho, ou tenho com a carta escolhida */
+function pintarCard(c){
+  const id = +c.dataset.id;
+  const possuo = tenho.has(id);
+  c.classList.toggle("own", possuo);
+  c.setAttribute("aria-pressed", possuo);
+
+  const ref = escolhaDe(id);
+  const chave = ref ? ref.id : "";
+  if ((c.dataset.carta || "") === chave) return;     // a imagem já é essa
+  c.dataset.carta = chave;
+  c.querySelector(".carta-img")?.remove();
+  c.classList.remove("tem-carta", "carregou");
+  if (!ref) return;
+
+  const img = new Image();
+  img.className = "carta-img"; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+  c.classList.add("tem-carta");
+  c.querySelector(".art").append(img);
+  carregarImagem(img, urlsDaCarta(ref, false),
+    () => { img.remove(); c.classList.remove("carregou"); },   // nada abriu: fica a moldura com a arte
+    () => c.classList.add("carregou"));
+}
+
+function virar(c){
+  c.classList.remove("vira");
+  void c.offsetWidth;
+  c.classList.add("vira");
+}
+
+const cardDe = id => grid.querySelector(`.card[data-id="${id}"]`);
+
+function marcar(id){
+  tenho.add(id);
+  Salvo.colecao(tenho);
+  const c = cardDe(id);
+  if (c){
+    pintarCard(c);
+    c.classList.remove("pulse"); void c.offsetWidth; c.classList.add("pulse");
+    virar(c);
+  }
+  contar();
+  if (filtro.estado !== "all") filtrar();
+}
+
+function desmarcar(id){
+  tenho.delete(id);
+  delete escolhas[dexAtual][id];
+  salvarEscolhas();
+  Salvo.colecao(tenho);
+  const c = cardDe(id);
+  if (c) pintarCard(c);
+  contar();
+  if (filtro.estado !== "all") filtrar();
+}
+
+/* inclinação e brilho: x e y do ponteiro viram ângulo e posição do reflexo */
+function inclinar(alvo, ref, e, graus){
+  const r = ref.getBoundingClientRect();
+  const x = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
+  const y = Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1);
+  alvo.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+  alvo.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+  alvo.style.setProperty("--rx", ((x - .5) * graus).toFixed(2) + "deg");
+  alvo.style.setProperty("--ry", ((.5 - y) * graus).toFixed(2) + "deg");
+  alvo.style.setProperty("--hx", (x - .5).toFixed(3));
+}
+function soltar(alvo){
+  ["--mx","--my","--rx","--ry","--hx"].forEach(v => alvo.style.removeProperty(v));
+}
+
+/* ---------- ESCOLHER A CARTA ---------- */
+
+const CORACAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.3-4.4-9.3-8.9C1.2 8.3 3.3 4.6 6.9 4.6c2 0 3.5 1 5.1 2.9 1.6-1.9 3.1-2.9 5.1-2.9 3.6 0 5.7 3.7 4.2 7-2 4.5-9.3 8.9-9.3 8.9z"/></svg>';
+
+const Escolha = {
+  id:null,
+  modo:"colecao",
+  cache:new Map(),   // número do Pokémon → cartas dele (vale enquanto a página estiver aberta)
+  sets:null,         // coleção → { nome, ordem, total }
+
+  /* nomes e ordem de lançamento das coleções: guardado por 7 dias */
+  async colecoes(){
+    if (this.sets) return this.sets;
+    try{
+      const s = JSON.parse(localStorage.getItem(SETS_KEY) || "null");
+      if (s && Date.now() - s.em < 7 * 864e5) return this.sets = s.sets;
+    }catch(e){}
+    const r = await fetch(`${TCG_API}/sets`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const sets = {};
+    (await r.json()).forEach((s, i) => sets[s.id] = { nome:s.name, ordem:i, total:s.cardCount?.official ?? null });
+    try{ localStorage.setItem(SETS_KEY, JSON.stringify({ em:Date.now(), sets })); }catch(e){}
+    return this.sets = sets;
+  },
+
+  async cartasDe(id){
+    if (this.cache.has(id)) return this.cache.get(id);
+    const r = await fetch(`${TCG_API}/cards?dexId=eq:${id}`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const lista = (await r.json())
+      .map(c => ({ id:c.id, img:c.image ?? null }))
+      .filter(c => !ehPocket(setDaCarta(c.id)) && urlsDaCarta(c).length);
+    this.cache.set(id, lista);
+    return lista;
+  },
+
+  /* "Escuridão Absoluta · 002/084" (o total com os mesmos zeros do número,
+     como sai impresso) e "· EN" quando a carta é a versão em inglês */
+  rotulo(ref){
+    const set = setDaCarta(ref.id), s = this.sets?.[set], num = numDaCarta(ref.id);
+    const total = s?.total && /^\d+$/.test(num) ? "/" + String(s.total).padStart(num.length, "0") : "";
+    return `${s?.nome ?? set} · ${num}${total}${ref.lang === "en" ? " · EN" : ""}`;
+  },
+
+  /* modo "colecao": qual carta você tem (marca na Pokédex aberta).
+     modo "desejo": quais cartas você quer (cada toque põe ou tira da lista). */
+  async abrir(id, modo = "colecao"){
+    const p = POKEMON.find(x => x[0] === id);
+    if (!p) return;
+    this.id = id;
+    this.modo = modo;
+    const desejo = modo === "desejo";
+    $("#e-titulo").textContent = desejo ? `Qual carta de ${p[1]} você quer?` : `Qual carta de ${p[1]} você tem?`;
+    $("#e-sub").textContent = desejo ? `Lista de desejos · ${pad(id)} · toque para pôr ou tirar`
+                                     : `Pokédex ${DEXES[dexAtual].nome} · ${pad(id)}`;
+    $("#e-sem").textContent = desejo ? "Pronto" : "Sem carta específica";
+    $("#e-busca").value = "";
+    $("#e-grade").replaceChildren();
+    const msg = $("#e-msg");
+    msg.textContent = "Buscando as cartas…"; msg.hidden = false;
+    $("#escolha").hidden = false;
+
+    let lista;
+    try{
+      [, lista] = await Promise.all([this.colecoes().catch(() => null), this.cartasDe(id)]);
+    }catch(e){
+      if (this.id === id) msg.textContent = desejo
+        ? "Não consegui buscar as cartas agora. Confira a internet e tente de novo."
+        : "Não consegui buscar as cartas agora. O Pokémon já ficou marcado: toque nele depois para escolher a carta.";
+      return;
+    }
+    if (this.id !== id) return;   // fechou ou abriu outro enquanto buscava
+
+    /* mais novas primeiro (a TCGdex lista as coleções em ordem de lançamento) */
+    const ordem = c => this.sets?.[setDaCarta(c.id)]?.ordem ?? 1e4;
+    lista = [...lista].sort((a, b) => ordem(b) - ordem(a) || a.id.localeCompare(b.id, undefined, { numeric:true }));
+
+    const atual = escolhas[dexAtual][id]?.id;
+    $("#e-grade").replaceChildren(...lista.map(c => {
+      const ref = { id:c.id, img:c.img, lang:"pt", dex:id };
+      const item = document.createElement("div");
+      item.className = "opcao-item";
+      const b = document.createElement("button");
+      b.className = "opcao";
+      b.setAttribute("aria-pressed", desejo ? Desejos.tem(ref) : c.id === atual);
+      const capa = document.createElement("span");
+      capa.className = "capa";
+      const img = new Image();
+      img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+      capa.append(img);
+      const rotulo = document.createElement("span");
+      rotulo.textContent = this.rotulo(c);
+      item.dataset.busca = rotulo.textContent.toLowerCase();
+      b.append(capa, rotulo);
+      carregarImagem(img, urlsDaCarta(c, false), () => b.classList.add("sem-imagem"));
+
+      /* o coração manda a carta para a lista de desejos (ou tira de lá) */
+      const coracao = document.createElement("button");
+      coracao.className = "coracao";
+      coracao.innerHTML = CORACAO;
+      const pintar = () => {
+        const quero = Desejos.tem(ref);
+        coracao.setAttribute("aria-pressed", quero);
+        coracao.setAttribute("aria-label", quero ? "Tirar da lista de desejos" : "Pôr na lista de desejos");
+        if (desejo) b.setAttribute("aria-pressed", quero);
+      };
+      pintar();
+      coracao.addEventListener("click", () => { this.alternarDesejo(ref); pintar(); });
+      b.addEventListener("click", () => {
+        if (desejo){ this.alternarDesejo(ref); pintar(); }
+        else this.escolher(c);
+      });
+
+      item.append(b, coracao);
+      return item;
+    }));
+    msg.hidden = lista.length > 0;
+    if (!lista.length) msg.textContent = desejo ? "Não achei cartas deste Pokémon."
+                                                : "Não achei cartas deste Pokémon. Ele fica com a arte oficial.";
+  },
+
+  escolher(c){
+    const id = this.id;
+    escolhas[dexAtual][id] = { id:c.id, img:c.img };
+    salvarEscolhas();
+    this.fechar();
+    const card = cardDe(id);
+    if (card){ pintarCard(card); virar(card); }
+    if (Visor.id === id && !Visor.desejo) Visor.abrir(id);
+    aviso(Desejos.realizado({ id:c.id, lang:"pt" }) ? "Carta escolhida. Saiu da lista de desejos." : "Carta escolhida.");
+  },
+
+  /* a janela fica aberta: dá para querer mais de uma versão */
+  alternarDesejo(ref){
+    const tinha = Desejos.tem(ref);
+    if (tinha) Desejos.tirar(ref); else Desejos.adicionar(ref);
+    aviso(tinha ? "Tirada da lista de desejos." : "♥ Na lista de desejos.");
+  },
+
+  semCarta(){
+    const id = this.id;
+    delete escolhas[dexAtual][id];
+    salvarEscolhas();
+    this.fechar();
+    const card = cardDe(id);
+    if (card) pintarCard(card);
+    if (Visor.id === id && !Visor.desejo) Visor.abrir(id);
+  },
+
+  fechar(){ $("#escolha").hidden = true; this.id = null; }
+};
+
+$("#e-busca").addEventListener("input", e=>{
+  const q = e.target.value.trim().toLowerCase();
+  $("#e-grade").querySelectorAll(".opcao-item").forEach(b => b.hidden = !b.dataset.busca.includes(q));
+});
+$("#e-sem").addEventListener("click", () => Escolha.modo === "desejo" ? Escolha.fechar() : Escolha.semCarta());
+$("#e-fechar").addEventListener("click", () => Escolha.fechar());
+$("#escolha").addEventListener("click", e => { if (e.target.id === "escolha") Escolha.fechar(); });
+
+/* ---------- A CARTA EM TAMANHO GRANDE ---------- */
+
+const Visor = {
+  id:null,
+  desejo:null,   // a carta da lista de desejos aberta (null = a carta da coleção)
+
+  /* uma carta da lista de desejos: mesma janela, outros botões */
+  abrirDesejo(d){
+    const p = POKEMON.find(x => x[0] === d.dex);
+    if (!p) return;
+    this.mostrar(p, d, Escolha.rotulo(d));
+    this.desejo = d;
+    $("#v-trocar").textContent = `Consegui! (${DEXES[dexAtual].nome})`;
+    $("#v-tirar").textContent  = "Tirar da lista";
+  },
+
+  abrir(id){
+    const p = POKEMON.find(x => x[0] === id);
+    if (!p) return;
+    const ref = escolhaDe(id);
+    this.mostrar(p, ref, ref ? Escolha.rotulo(ref) : `Sem carta escolhida · ${DEXES[dexAtual].nome}`);
+    this.desejo = null;
+    $("#v-trocar").textContent = ref ? "Trocar carta" : "Escolher carta";
+    $("#v-tirar").textContent  = "Tirar da coleção";
+  },
+
+  mostrar(p, ref, info){
+    const [id, nome, tipos] = p;
+    this.id = id;
+
+    const box = $("#v-carta");
+    box.style.setProperty("--c", CORES[tipos[0]]);
+    box.style.setProperty("--c2", CORES[tipos[1] ?? tipos[0]]);
+    box.classList.remove("carregou");
+    soltar(box);
+    $("#v-arte").src = SPRITE(id);
+    const img = $("#v-img");
+    img.removeAttribute("src");
+    if (ref) carregarImagem(img, urlsDaCarta(ref, true), null, () => {
+      if (this.id === id) box.classList.add("carregou");
+    });
+
+    $("#v-num").textContent  = pad(id);
+    $("#v-nome").textContent = nome;
+    $("#v-info").textContent = info;
+    if (ref) Escolha.colecoes()
+      .then(() => { if (this.id === id) $("#v-info").textContent = Escolha.rotulo(ref); })
+      .catch(() => {});
+    $("#v-tags").innerHTML = tipos.map(t =>
+      `<i class="tag" style="--t:${CORES[t]}">${TIPO_PT[t]}</i>`).join("");
+
+    const busca = encodeURIComponent(nomeParaBusca(nome));
+    $("#v-lojas").innerHTML = LOJAS.map(l =>
+      `<a href="${l.url.replace("{nome}", busca)}" target="_blank" rel="noopener noreferrer">Procurar na ${l.nome}</a>`
+    ).join("");
+
+    $("#visor").hidden = false;
+  },
+
+  fechar(){ $("#visor").hidden = true; this.id = null; this.desejo = null; }
+};
+
+$("#v-fechar").addEventListener("click", () => Visor.fechar());
+$("#visor").addEventListener("click", e => { if (e.target.id === "visor") Visor.fechar(); });
+$("#v-trocar").addEventListener("click", () =>
+  Visor.desejo ? Desejos.consegui(Visor.desejo) : Escolha.abrir(Visor.id));
+$("#v-tirar").addEventListener("click", ()=>{
+  if (Visor.desejo){
+    Desejos.tirar(Visor.desejo);
+    Visor.fechar();
+    aviso("Tirada da lista de desejos.");
+    return;
+  }
+  desmarcar(Visor.id);
+  Visor.fechar();
+  aviso("Tirado da coleção.");
+});
+
+/* na carta grande dá para inclinar arrastando o dedo ou o mouse */
+const grande = $("#v-carta");
+grande.addEventListener("pointermove", e=>{
+  grande.classList.add("mexendo");
+  inclinar(grande, grande, e, 26);
+});
+["pointerleave","pointerup","pointercancel"].forEach(t => grande.addEventListener(t, ()=>{
+  grande.classList.remove("mexendo");
+  soltar(grande);
+}));
+
+/* ---------- ADICIONAR PELO CÓDIGO IMPRESSO NA CARTA ----------
+   O canto de baixo da carta traz a sigla da coleção, o idioma e o
+   número: "PBL EN 002/084". A sigla aponta a coleção (o inverso de
+   TCG_SIGLA), o número aponta a carta e a carta diz qual é o Pokémon.
+   A imagem segue o idioma impresso. */
+
+const SIGLA_SET = Object.fromEntries(Object.entries(TCG_SIGLA).map(([set, sigla]) => [sigla, set]));
+const SIGLAS    = Object.keys(SIGLA_SET).sort((a, b) => b.length - a.length);   // "PBL" antes de "XY"
+const DICA_CODIGO = "O código fica no canto de baixo da carta: sigla, idioma e número. " +
+                    "Carta antiga, sem esse código? Toque no Pokémon e escolha a carta na lista.";
+
+/* "PBL EN 002/084", "PBL en002/084", "pbl 2", "MEW PT 151/165", "XY 1"
+   → { sigla, set, lang, num }  ou  { erro } */
+function lerCodigo(texto){
+  const t = texto.toUpperCase()
+    .replace(/\/\s*\d+\s*$/, "")          // o "/084" do total não ajuda a achar
+    .replace(/[^A-Z0-9]/g, "");           // espaços, pontos e traços
+  if (!t) return { erro:"vazio" };
+  const sigla = SIGLAS.find(s => t.startsWith(s));
+  if (!sigla) return { erro:"sigla", sigla:(texto.trim().split(/[\s\/.\-]+/)[0] || "").toUpperCase().slice(0, 6) };
+
+  let resto = t.slice(sigla.length), lang = "PT";
+  const idioma = resto.match(/^(EN|PT|ES|FR|DE|IT)(?=[A-Z]{0,4}\d)/);
+  if (idioma){ lang = idioma[1]; resto = resto.slice(2); }
+  if (!/^[A-Z]{0,4}\d+[A-Z]?$/.test(resto)) return { erro:"numero", sigla };
+  return { sigla, set:SIGLA_SET[sigla], lang, num:resto };
+}
+
+const Codigo = {
+  colecoes:new Map(),   // "pt:me05" → cartas da coleção (vale enquanto a página estiver aberta)
+  ref:null,             // a carta achada: { id, img, lang, dex }
+  vez:0,                // ignora a resposta de uma busca antiga
+  modo:"dex",
+
+  async cartasDaColecao(lang, set){
+    const k = lang + ":" + set;
+    if (!this.colecoes.has(k)){
+      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(set)}`);
+      if (r.status === 404){ this.colecoes.set(k, null); return null; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      this.colecoes.set(k, (await r.json()).cards || []);
+    }
+    return this.colecoes.get(k);
+  },
+
+  /* procura no idioma da carta; se a coleção ou a carta não existir
+     nele, usa o outro idioma só para saber qual Pokémon é */
+  async achar(cod){
+    const pedido = cod.lang === "EN" ? "en" : "pt";
+    const ordem  = pedido === "en" ? ["en", "pt"] : ["pt", "en"];
+    let falhou = false;
+    for (const lang of ordem){
+      try{
+        const cartas = await this.cartasDaColecao(lang, cod.set);
+        if (!cartas) continue;
+        const c = cartas.find(c => String(c.localId).toUpperCase() === cod.num)
+               || (/^\d+$/.test(cod.num) && cartas.find(c => /^\d+$/.test(c.localId) && +c.localId === +cod.num));
+        if (!c) continue;
+        const r = await fetch(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(c.id)}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        if (!d.dexId?.length) return { erro:"nao-pokemon", nome:d.name };
+        return { id:d.id, img:lang === pedido ? (d.image ?? null) : null, lang:pedido, dex:d.dexId[0] };
+      }catch(e){ falhou = true; }
+    }
+    return { erro: falhou ? "rede" : "nao-achei" };
+  },
+
+  mensagem(texto){
+    const m = $("#c-msg");
+    m.textContent = texto; m.hidden = !texto;
+  },
+
+  /* modo "dex": adiciona na Pokédex aberta (e dá para pôr nos desejos).
+     modo "desejo": aberto pela aba Desejos, o botão principal põe na lista. */
+  abrir(modo = "dex"){
+    this.modo = modo;
+    $("#c-sub").textContent = modo === "desejo" ? "Lista de desejos" : `Pokédex ${DEXES[dexAtual].nome}`;
+    $("#c-input").value = "";
+    this.vez++; this.ref = null;
+    $("#c-res").hidden = true;
+    this.mensagem(modo === "desejo"
+      ? DICA_CODIGO.replace("Toque no Pokémon", "Busque o Pokémon")
+      : DICA_CODIGO);
+    $("#codigo").hidden = false;
+    $("#c-input").focus();
+  },
+
+  fechar(){ $("#codigo").hidden = true; this.vez++; this.ref = null; },
+
+  async buscar(){
+    const cod = lerCodigo($("#c-input").value);
+    const vez = ++this.vez;
+    this.ref = null;
+    $("#c-res").hidden = true;
+
+    if (cod.erro === "vazio")  return this.mensagem("Digite o código da carta, por exemplo PBL EN 002/084.");
+    if (cod.erro === "sigla")  return this.mensagem(`Não conheço a sigla "${cod.sigla}". Confira as letras do canto de baixo da carta.`);
+    if (cod.erro === "numero") return this.mensagem(`Faltou o número da carta depois de ${cod.sigla}, por exemplo ${cod.sigla} 002.`);
+
+    this.mensagem(`Procurando ${cod.sigla} ${cod.num}…`);
+    const [, achou] = await Promise.all([Escolha.colecoes().catch(() => null), this.achar(cod)]);
+    if (vez !== this.vez) return;   // fechou ou buscou outra enquanto esperava
+
+    const colecao = Escolha.sets?.[cod.set]?.nome ?? cod.sigla;
+    if (achou.erro === "rede")        return this.mensagem("Não consegui buscar agora. Confira a internet e tente de novo.");
+    if (achou.erro === "nao-achei")   return this.mensagem(`Não achei a carta ${cod.num} em ${colecao} (${cod.sigla}). Confira o número.`);
+    if (achou.erro === "nao-pokemon") return this.mensagem(`${achou.nome || "Essa carta"} não é carta de Pokémon. A Pokédex guarda só Pokémon.`);
+    if (!POKEMON.some(p => p[0] === achou.dex))
+      return this.mensagem("Essa carta é de um Pokémon que ainda não está na Pokédex.");
+
+    this.ref = achou;
+    this.mostrar();
+  },
+
+  mostrar(){
+    const ref = this.ref;
+    const [id, nome, tipos] = POKEMON.find(p => p[0] === ref.dex);
+    const box = $("#c-carta");
+    box.style.setProperty("--c", CORES[tipos[0]]);
+    box.style.setProperty("--c2", CORES[tipos[1] ?? tipos[0]]);
+    box.classList.remove("carregou");
+    soltar(box);
+    $("#c-arte").src = SPRITE(id);
+    const img = $("#c-img");
+    img.removeAttribute("src");
+    carregarImagem(img, urlsDaCarta(ref, true), null, () => {
+      if (this.ref === ref) box.classList.add("carregou");
+    });
+
+    $("#c-num").textContent  = pad(id);
+    $("#c-nome").textContent = nome;
+    $("#c-info").textContent = Escolha.rotulo(ref);
+    this.pintarBotao();
+    this.mensagem("");
+    $("#c-res").hidden = false;
+  },
+
+  pintarBotao(){
+    const ref = this.ref, b = $("#c-add"), dex = DEXES[dexAtual].nome;
+    const quero = Desejos.tem(ref), d = $("#c-desejo");
+    d.hidden = this.modo === "desejo";
+    d.disabled = quero;
+    d.textContent = quero ? "Já está nos desejos" : "Quero esta (desejos)";
+    if (this.modo === "desejo"){
+      b.disabled = quero;
+      b.textContent = quero ? "Já está nos desejos" : "Pôr na lista de desejos";
+      return;
+    }
+    const marcado = tenho.has(ref.dex);
+    const atual = marcado ? escolhas[dexAtual][ref.dex] : null;
+    const igual = atual?.id === ref.id && (atual.lang || "pt") === ref.lang;   // mesma carta, mesmo idioma
+    b.disabled = igual;
+    b.textContent = igual   ? `Já está no ${dex}`
+                  : atual   ? "Trocar por esta carta"
+                  : marcado ? "Usar esta carta"
+                  :           `Adicionar ao ${dex}`;
+  },
+
+  adicionar(){
+    const ref = this.ref;
+    if (!ref) return;
+    const id = ref.dex;
+    const nome = POKEMON.find(p => p[0] === id)[1];
+    escolhas[dexAtual][id] = { id:ref.id, img:ref.img, lang:ref.lang };
+    salvarEscolhas();
+    if (!tenho.has(id)) marcar(id);   // marca, pinta já com a carta e vira
+    else {
+      const c = cardDe(id);
+      if (c){ pintarCard(c); virar(c); }
+    }
+    const saiu = Desejos.realizado(ref);
+    aviso(`${nome} adicionado ao ${DEXES[dexAtual].nome}.` + (saiu ? " Saiu da lista de desejos." : ""));
+    this.pintarBotao();
+    $("#c-input").value = "";
+    $("#c-input").focus();            // pronto para a próxima carta
+  },
+
+  desejar(){
+    const ref = this.ref;
+    if (!ref || Desejos.tem(ref)) return;
+    Desejos.adicionar(ref);
+    aviso(`${POKEMON.find(p => p[0] === ref.dex)[1]} na lista de desejos.`);
+    this.pintarBotao();
+    $("#c-input").value = "";
+    $("#c-input").focus();
+  }
+};
+
+$("#codigo-abrir").addEventListener("click", () => Codigo.abrir());
+$("#c-form").addEventListener("submit", e => { e.preventDefault(); Codigo.buscar(); });
+$("#c-add").addEventListener("click", () => Codigo.modo === "desejo" ? Codigo.desejar() : Codigo.adicionar());
+$("#c-desejo").addEventListener("click", () => Codigo.desejar());
+$("#c-fechar").addEventListener("click", () => Codigo.fechar());
+$("#codigo").addEventListener("click", e => { if (e.target.id === "codigo") Codigo.fechar(); });
+
+/* a carta achada também inclina com o dedo ou o mouse */
+const cartaCodigo = $("#c-carta");
+cartaCodigo.addEventListener("pointermove", e=>{
+  cartaCodigo.classList.add("mexendo");
+  inclinar(cartaCodigo, cartaCodigo, e, 26);
+});
+["pointerleave","pointerup","pointercancel"].forEach(t => cartaCodigo.addEventListener(t, ()=>{
+  cartaCodigo.classList.remove("mexendo");
+  soltar(cartaCodigo);
+}));
 
 /* ============================================================
    INÍCIO
@@ -1684,17 +2613,18 @@ $("#arquivo").addEventListener("change", async e=>{
     sorteios = hist ? JSON.parse(hist) : [];
     pintarHistorico();
 
+    await lerEscolhas();   // qual carta você escolheu para cada Pokémon
+    await Desejos.ler();
+
     montar();
     contar();
-    grid.querySelectorAll(".card").forEach(c=>{
-      if (tenho.has(+c.dataset.id)){
-        c.classList.add("own");
-        c.setAttribute("aria-pressed","true");
-      }
-    });
+    grid.querySelectorAll(".card").forEach(pintarCard);
+    Desejos.preencherBusca();
+    Desejos.pintar();
 
     pronto = true;
-    ["#busca","#geracao","#tipo","#sortear"].forEach(s => $(s).disabled = false);
+    ["#busca","#codigo-abrir","#geracao","#tipo","#sortear","#d-busca","#d-ver","#d-codigo"]
+      .forEach(s => $(s).disabled = false);
     status(true);
 
     if (await Salvo.ler(Nuvem.CODIGO)){
@@ -1756,6 +2686,166 @@ const Cartas = {
 };
 
 /* ============================================================
+   ABA DESEJOS: cartas específicas que você quer.
+   Cada uma é { id, img, lang, dex, em }: a mesma referência da
+   carta que você tem, mais o número do Pokémon e quando entrou
+   na lista. Sincroniza pela função pokedex_desejos, com o mesmo
+   código da coleção.
+   ============================================================ */
+
+let desejos = new Map();   // "me05-002:en" → { id, img, lang, dex, em }
+const chaveDesejo   = r => `${r.id}:${r.lang || "pt"}`;
+const semAcento     = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const nomeDoPokemon = id => POKEMON.find(p => p[0] === id)?.[1] ?? pad(id);
+
+const Desejos = {
+  LISTA:"pokedex.desejos.v1",
+  BASE:"pokedex.sync.base.desejos.v1",   // as chaves que a nuvem tinha na última sincronização
+  _t:0,
+  _pedindoSets:false,
+
+  /* aceita só o formato certo: vale para o que vem do aparelho, da nuvem e do backup */
+  limpar(d){
+    if (!d || typeof d.id !== "string" || !/^[^\s:]{1,40}$/.test(d.id)) return null;
+    if (d.lang !== "pt" && d.lang !== "en") return null;
+    const dex = Number(d.dex);
+    if (!Number.isInteger(dex) || dex < 1 || dex > TOTAL) return null;
+    const img = typeof d.img === "string" && /^https:\/\/assets\.tcgdex\.net\/\S{1,160}$/.test(d.img) ? d.img : null;
+    return { id:d.id, img, lang:d.lang, dex, em:Number(d.em) || 0 };
+  },
+
+  async ler(){
+    try{
+      const lista = JSON.parse(await Salvo.ler(this.LISTA) || "[]");
+      desejos = new Map(lista.map(d => this.limpar(d)).filter(Boolean).map(d => [chaveDesejo(d), d]));
+    }catch(e){}
+  },
+
+  /* como a coleção: espera 250ms, grava e manda para a nuvem */
+  salvar(){
+    clearTimeout(this._t);
+    this._t = setTimeout(async ()=>{
+      try{ await Salvo.gravar(this.LISTA, JSON.stringify([...desejos.values()])); status(true); }
+      catch(e){ status(false); }
+      Nuvem.sincronizar();
+    }, 250);
+  },
+
+  tem: ref => desejos.has(chaveDesejo(ref)),
+
+  adicionar(ref){
+    const d = this.limpar({ ...ref, lang:ref.lang || "pt", em:Date.now() });
+    if (!d) return;
+    desejos.set(chaveDesejo(d), d);
+    this.salvar();
+    this.pintar();
+  },
+
+  tirar(ref){
+    if (!desejos.delete(chaveDesejo(ref))) return false;
+    this.salvar();
+    this.pintar();
+    return true;
+  },
+
+  /* a carta entrou na coleção: se estava nos desejos, sai de lá */
+  realizado(ref){ return this.tirar({ id:ref.id, lang:ref.lang || "pt" }); },
+
+  /* Consegui! A carta vai para a Pokédex aberta por último (Fichário ou Em mãos) */
+  consegui(d){
+    const id = d.dex, dex = dexAtual;
+    escolhas[dex][id] = { id:d.id, img:d.img, lang:d.lang };
+    salvarEscolhas();
+    if (!tenho.has(id)) marcar(id);
+    else { const c = cardDe(id); if (c){ pintarCard(c); virar(c); } }
+    this.tirar(d);
+    Visor.fechar();
+    aviso(`${nomeDoPokemon(id)} marcado na Pokédex ${DEXES[dex].nome} e tirado da lista de desejos.`);
+  },
+
+  /* você já tem esta carta? outra carta do mesmo Pokémon? */
+  situacao(d){
+    const ids = Object.keys(DEXES);
+    const igual = ids.find(id => {
+      const e = colecoes[id].has(d.dex) ? escolhas[id][d.dex] : null;
+      return e?.id === d.id && (e.lang || "pt") === d.lang;
+    });
+    if (igual) return { texto:`Já está no ${DEXES[igual].nome}`, ja:true };
+    const onde = ids.filter(id => colecoes[id].has(d.dex)).map(id => DEXES[id].nome);
+    return { texto: onde.length ? `Tem outra carta dele: ${onde.join(" e ")}` : "Falta na Pokédex", ja:false };
+  },
+
+  pintar(){
+    const lista = [...desejos.values()].sort((a, b) => b.em - a.em);   // mais recentes primeiro
+    $("#d-total").textContent  = lista.length;
+    $("#d-rotulo").textContent = lista.length === 1 ? "carta na lista de desejos" : "cartas na lista de desejos";
+    $("#d-faltam").textContent = lista.filter(d => !Object.keys(DEXES).some(id => colecoes[id].has(d.dex))).length;
+    $("#desejos-vazio").hidden = lista.length > 0;
+
+    /* o nome da coleção vem da TCGdex: quando chegar, repinta com ele */
+    if (lista.length && !Escolha.sets && !this._pedindoSets){
+      this._pedindoSets = true;
+      Escolha.colecoes().then(() => this.pintar()).catch(() => {}).finally(() => this._pedindoSets = false);
+    }
+
+    $("#desejos-grid").replaceChildren(...lista.map(d => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "carta";
+      const nome = nomeDoPokemon(d.dex);
+      const im = new Image();
+      im.alt = nome; im.loading = "lazy"; im.decoding = "async";
+      b.append(im);
+      /* nenhuma imagem abriu: fica a arte oficial do Pokémon */
+      carregarImagem(im, urlsDaCarta(d, false), () => { b.classList.add("sem-imagem"); im.src = SPRITE(d.dex); });
+      const sit = this.situacao(d);
+      for (const [cls, txt] of [["c-num", Escolha.rotulo(d)], ["c-nome", nome],
+                                ["c-situacao" + (sit.ja ? " ja" : ""), sit.texto]]){
+        const s = document.createElement("span"); s.className = cls; s.textContent = txt; b.append(s);
+      }
+      b.addEventListener("click", () => Visor.abrirDesejo(d));
+      return b;
+    }));
+  },
+
+  preencherBusca(){
+    $("#d-pokemon").replaceChildren(...POKEMON.map(([id, nome]) => {
+      const o = document.createElement("option");
+      o.value = nome; o.textContent = pad(id);
+      return o;
+    }));
+  },
+
+  /* "pikachu", "25", "#0025" → o Pokémon */
+  acharPokemon(texto){
+    const t = semAcento(texto).trim();
+    if (!t) return null;
+    const n = t.match(/^#?0*(\d{1,4})$/);
+    if (n) return POKEMON.find(p => p[0] === +n[1]) || null;
+    return POKEMON.find(p => semAcento(p[1]) === t)
+        || POKEMON.find(p => semAcento(p[1]).startsWith(t))
+        || POKEMON.find(p => semAcento(p[1]).includes(t)) || null;
+  },
+
+  buscar(){
+    const p = this.acharPokemon($("#d-busca").value);
+    if (!p) return aviso("Não achei esse Pokémon. Tente o nome ou o número da Pokédex.");
+    $("#d-busca").value = "";
+    $("#d-busca").blur();
+    Escolha.abrir(p[0], "desejo");
+  }
+};
+
+$("#d-form").addEventListener("submit", e => { e.preventDefault(); Desejos.buscar(); });
+/* escolheu um nome na lista de sugestões: já abre as cartas dele
+   (digitando, não: "Mew" abriria antes de chegar em "Mewtwo") */
+$("#d-busca").addEventListener("input", e => {
+  if (e.inputType && e.inputType !== "insertReplacementText") return;
+  const t = semAcento(e.target.value).trim();
+  if (t && POKEMON.some(p => semAcento(p[1]) === t)) Desejos.buscar();
+});
+$("#d-codigo").addEventListener("click", () => Codigo.abrir("desejo"));
+
+/* ============================================================
    ABAS: Fichário e Em mãos (as duas Pokédex) e Cartas.
    As duas Pokédex usam a mesma grade: trocar de aba só troca
    qual lista é o "tenho" e repinta.
@@ -1766,21 +2856,25 @@ const ABA_KEY = "pokedex-do-j:aba";
 function abaSalva(){
   let a = null;
   try { a = localStorage.getItem(ABA_KEY); } catch (e) {}
-  return a === "maos" || a === "cartas" ? a : "fichario";   // "dex" (versão anterior) = Fichário
+  return a === "maos" || a === "cartas" || a === "desejos" ? a : "fichario";   // "dex" (versão anterior) = Fichário
 }
 
 function abrirAba(qual){
-  const cartas = qual === "cartas";
+  const cartas = qual === "cartas", desejo = qual === "desejos", dex = !cartas && !desejo;
   document.querySelectorAll(".chip[data-aba]").forEach(b =>
     b.setAttribute("aria-selected", String(b.dataset.aba === qual)));
-  $("#dex-topo").hidden = cartas;
-  $("#dex-wrap").hidden = cartas;
-  $("#sortear").hidden = cartas;
+  $("#dex-topo").hidden = !dex;
+  $("#dex-wrap").hidden = !dex;
+  $("#sortear").hidden = !dex;
   $("#cartas-topo").hidden = !cartas;
   $("#cartas-wrap").hidden = !cartas;
+  $("#desejos-topo").hidden = !desejo;
+  $("#desejos-wrap").hidden = !desejo;
 
   if (cartas){
     if (!Cartas.montado) Cartas.montar();
+  } else if (desejo){
+    Desejos.pintar();   // a situação de cada carta depende da coleção, que pode ter mudado
   } else if (qual !== dexAtual){
     dexAtual = qual;
     tenho = colecoes[qual];
