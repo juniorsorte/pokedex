@@ -2001,8 +2001,7 @@ $("#arquivo").addEventListener("change", async e=>{
    ============================================================ */
 
 const ESCOLHAS_KEY = "pokedex.teste.cartas.v1";
-const SETS_KEY     = "pokedex.teste.colecoesTcg.v1";
-const TCG_API      = "https://api.tcgdex.net/v2/pt";
+const SETS_KEY     = "pokedex.teste.colecoesTcg.v2";   // v2: inclui as coleções que só saíram em inglês
 
 /* coleção na TCGdex → mesma coleção no pokemontcg.io.
    Montada uma vez a partir dos dados públicos dos dois projetos
@@ -2175,21 +2174,43 @@ const Escolha = {
       const s = JSON.parse(localStorage.getItem(SETS_KEY) || "null");
       if (s && Date.now() - s.em < 7 * 864e5) return this.sets = s.sets;
     }catch(e){}
-    const r = await fetch(`${TCG_API}/sets`);
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    const buscar = async lang => {
+      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/sets`);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    };
+    const [pt, en] = await Promise.all([buscar("pt"), buscar("en").catch(() => [])]);
+    /* a lista em inglês tem todas as coleções em ordem de lançamento; a que só
+       existe em português entra logo depois da anterior a ela. O nome em
+       português manda; coleção que nunca saiu aqui fica com o nome em inglês. */
+    const posEn = new Map(en.map((s, i) => [s.id, i]));
     const sets = {};
-    (await r.json()).forEach((s, i) => sets[s.id] = { nome:s.name, ordem:i, total:s.cardCount?.official ?? null });
+    let antes = -1;
+    pt.forEach((s, i) => {
+      const ordem = posEn.get(s.id) ?? (posEn.size ? antes + 0.01 : i);
+      antes = ordem;
+      sets[s.id] = { nome:s.name, ordem, total:s.cardCount?.official ?? null };
+    });
+    en.forEach((s, i) => { sets[s.id] ??= { nome:s.name, ordem:i, total:s.cardCount?.official ?? null }; });
     try{ localStorage.setItem(SETS_KEY, JSON.stringify({ em:Date.now(), sets })); }catch(e){}
     return this.sets = sets;
   },
 
+  /* a lista em português manda; do inglês entram as cartas que não saíram
+     aqui (coleções antigas, promoções), marcadas como EN */
   async cartasDe(id){
     if (this.cache.has(id)) return this.cache.get(id);
-    const r = await fetch(`${TCG_API}/cards?dexId=eq:${id}`);
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const lista = (await r.json())
-      .map(c => ({ id:c.id, img:c.image ?? null }))
-      .filter(c => !ehPocket(setDaCarta(c.id)) && urlsDaCarta(c).length);
+    const buscar = async lang => {
+      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/cards?dexId=eq:${id}`);
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    };
+    const [pt, en] = await Promise.all([buscar("pt"), buscar("en").catch(() => [])]);
+    const temPt = new Set(pt.map(c => c.id));
+    const lista = [
+      ...pt.map(c => ({ id:c.id, img:c.image ?? null })),
+      ...en.filter(c => !temPt.has(c.id)).map(c => ({ id:c.id, img:c.image ?? null, lang:"en" }))
+    ].filter(c => !ehPocket(setDaCarta(c.id)) && urlsDaCarta(c).length);
     this.cache.set(id, lista);
     return lista;
   },
@@ -2237,7 +2258,7 @@ const Escolha = {
 
     const atual = escolhas[dexAtual][id]?.id;
     $("#e-grade").replaceChildren(...lista.map(c => {
-      const ref = { id:c.id, img:c.img, lang:"pt", dex:id };
+      const ref = { id:c.id, img:c.img, lang:c.lang ?? "pt", dex:id };
       const item = document.createElement("div");
       item.className = "opcao-item";
       const b = document.createElement("button");
@@ -2281,13 +2302,13 @@ const Escolha = {
 
   escolher(c){
     const id = this.id;
-    escolhas[dexAtual][id] = { id:c.id, img:c.img };
+    escolhas[dexAtual][id] = c.lang ? { id:c.id, img:c.img, lang:c.lang } : { id:c.id, img:c.img };
     salvarEscolhas();
     this.fechar();
     const card = cardDe(id);
     if (card){ pintarCard(card); virar(card); }
     if (Visor.id === id && !Visor.desejo) Visor.abrir(id);
-    aviso(Desejos.realizado({ id:c.id, lang:"pt" }) ? "Carta escolhida. Saiu da lista de desejos." : "Carta escolhida.");
+    aviso(Desejos.realizado({ id:c.id, lang:c.lang ?? "pt" }) ? "Carta escolhida. Saiu da lista de desejos." : "Carta escolhida.");
   },
 
   /* a janela fica aberta: dá para querer mais de uma versão */
