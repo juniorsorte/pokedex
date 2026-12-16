@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B0E14">
+<title>One Piece do J</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   ONE PIECE DO J — a coleção de cartas de One Piece
+   Mesmo visual e mesmo código de sincronização da Pokédex.
+   Cartas, imagens e preços: optcgapi.com (preço do TCGplayer).
+   ============================================================ */
+
+:root{
+  --vermelho:#D7322A; --ouro:#F5C542;
+  --bg:#0B0E14; --surface:#141926; --surface-2:#1A2131;
+  --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.13);
+  --text:#E7ECF5; --muted:#79839A;
+  --bom:#4ADE80; --caro:#F87171;
+  --r:14px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:radial-gradient(120% 70% at 50% -10%, #2A1A22 0%, transparent 55%), var(--bg);
+  background-attachment:fixed;color:var(--text);
+  font-family:"Space Grotesk",system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+}
+button{font:inherit;color:inherit}
+
+/* ---------- CABEÇALHO ---------- */
+
+.top{
+  position:sticky;top:0;z-index:20;
+  background:rgba(11,14,20,.9);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);padding:14px 16px 12px;
+}
+.inner{max-width:1360px;margin:0 auto}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+h1{
+  font-family:"Titan One","Space Grotesk",sans-serif;font-weight:400;
+  font-size:clamp(21px,5vw,31px);line-height:1.1;letter-spacing:.01em;
+  color:var(--ouro);-webkit-text-stroke:3px var(--vermelho);paint-order:stroke fill;
+  text-shadow:0 2px 0 rgba(0,0,0,.45);
+}
+.voltar{
+  font:500 13px/1 "Space Grotesk",sans-serif;color:var(--muted);text-decoration:none;
+  border:1px solid var(--line);border-radius:99px;padding:10px 14px;transition:.18s;white-space:nowrap;
+}
+.voltar:hover{color:var(--text);border-color:var(--line-2)}
+
+.abas{display:flex;gap:6px;margin-bottom:12px}
+.chip{
+  font:500 13px/1 "Space Grotesk",sans-serif;color:var(--muted);
+  background:var(--surface);border:1px solid var(--line);border-radius:99px;
+  padding:10px 15px;cursor:pointer;transition:.18s;
+}
+.chip:hover{color:var(--text);border-color:var(--line-2)}
+.chip[aria-selected="true"],.chip[aria-pressed="true"]{background:var(--text);color:#0B0E14;border-color:var(--text)}
+
+.count{display:flex;align-items:flex-end;gap:8px;margin-bottom:10px;font-family:"IBM Plex Mono",monospace}
+.count b{font-size:clamp(28px,7vw,38px);font-weight:600;line-height:.9;letter-spacing:-.03em}
+.count span{font-size:14px;color:var(--muted);padding-bottom:3px}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--line);overflow:hidden}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--vermelho),var(--ouro));transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.hint{margin-top:8px;display:flex;gap:16px;flex-wrap:wrap;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
+.hint i{font-style:normal;color:var(--text)}
+.hint .dot{display:inline-block;width:6px;height:6px;border-radius:99px;background:var(--muted);margin-right:6px;vertical-align:middle}
+.hint .dot.ok{background:var(--bom)}
+
+.controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center}
+.select,.search{
+  font:500 14px/1 "Space Grotesk",sans-serif;color:var(--text);
+  background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:11px 16px;
+}
+.select{flex:1 1 280px;min-width:0;cursor:pointer;appearance:none;-webkit-appearance:none;
+  text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.select option,.select optgroup{background:#141926}
+.search{flex:1 1 200px;min-width:0}
+.search::placeholder{color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+
+/* ---------- GRADE ---------- */
+
+.wrap{max-width:1360px;margin:0 auto;padding:16px 16px 60px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media (max-width:560px){ .grid{grid-template-columns:repeat(3,1fr);gap:8px} .wrap{padding:12px 10px 50px} }
+
+.op{position:relative}
+.op-btn{
+  display:grid;gap:5px;width:100%;text-align:left;cursor:pointer;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 6px 9px;
+  transition:border-color .18s,transform .18s;
+}
+.op-btn:hover{border-color:var(--line-2);transform:translateY(-2px)}
+.op-img{
+  position:relative;display:block;width:100%;aspect-ratio:600/838;border-radius:8px;overflow:hidden;
+  background:var(--surface-2);
+}
+.op-img img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .25s,opacity .25s}
+.op:not(.tem) .op-img img{filter:grayscale(1) brightness(.75);opacity:.38}
+.op-img .sem{position:absolute;inset:0;display:grid;place-items:center;padding:10px;text-align:center;
+  font:500 11px/1.3 "IBM Plex Mono",monospace;color:var(--muted);white-space:pre-line}
+.op-num{font:500 10.5px/1.2 "IBM Plex Mono",monospace;color:var(--muted);padding:0 2px}
+.op-nome{font:600 12.5px/1.25 "Space Grotesk",sans-serif;padding:0 2px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.op:not(.tem) .op-nome{color:var(--muted)}
+.op-preco{font:500 11px/1.2 "IBM Plex Mono",monospace;padding:0 2px;color:var(--text)}
+
+/* botão de marcar no canto: tenho / não tenho */
+.marcar{
+  position:absolute;top:10px;right:10px;z-index:2;width:30px;height:30px;padding:0;
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;
+  background:rgba(11,14,20,.72);border:1px solid rgba(255,255,255,.22);
+  font:700 15px/1 "Space Grotesk",sans-serif;color:#fff;transition:transform .15s,background .15s;
+}
+.marcar:hover{transform:scale(1.1)}
+.marcar[aria-pressed="true"]{background:var(--bom);border-color:var(--bom);color:#0B0E14}
+.marcar:focus-visible,.op-btn:focus-visible{outline:2px solid #6EA8FF;outline-offset:2px}
+.op .coracao-mini{position:absolute;top:10px;left:10px;z-index:2;font-size:14px;line-height:1;
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+
+.selo{
+  display:inline-block;font:600 10px/1 "IBM Plex Mono",monospace;letter-spacing:.04em;
+  border-radius:99px;padding:4px 7px;margin:0 2px;justify-self:start;
+  border:1px solid var(--line-2);color:var(--muted);
+}
+.selo.bom{color:#0B0E14;background:var(--bom);border-color:var(--bom)}
+.selo.caro{color:#0B0E14;background:var(--caro);border-color:var(--caro)}
+
+.vazio,.carregando{padding:40px 0;text-align:center;color:var(--muted);line-height:1.6}
+
+/* ---------- JANELA DA CARTA ---------- */
+
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;
+  background:rgba(5,7,11,.72);backdrop-filter:blur(6px)}
+.modal[hidden]{display:none}
+.box{
+  position:relative;width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;
+  background:var(--surface);border:1px solid var(--line-2);border-radius:20px;padding:20px;
+  display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:20px;
+  animation:entra .2s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes entra{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (max-width:640px){ .box{grid-template-columns:1fr;padding:16px} .v-img{max-width:280px;margin:0 auto} }
+.fechar{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;
+  background:var(--surface-2);border:1px solid var(--line-2);cursor:pointer;font-size:16px}
+.v-img{width:100%;aspect-ratio:600/838;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.v-img img{width:100%;height:100%;object-fit:cover;display:block}
+.v-info{display:grid;gap:10px;align-content:start}
+.v-num{font:500 12px/1.3 "IBM Plex Mono",monospace;color:var(--muted)}
+.v-nome{font:700 22px/1.2 "Space Grotesk",sans-serif;padding-right:30px}
+.v-preco{font:600 26px/1 "IBM Plex Mono",monospace;letter-spacing:-.02em}
+.v-preco small{display:block;margin-top:6px;font-size:11px;font-weight:400;color:var(--muted);letter-spacing:0}
+.v-momento{font:500 12.5px/1.5 "Space Grotesk",sans-serif;color:var(--muted)}
+.v-momento b{color:var(--text)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.primario,.ghost{
+  font:600 13px/1 "Space Grotesk",sans-serif;border-radius:99px;padding:12px 18px;cursor:pointer;transition:.18s;
+}
+.primario{background:var(--text);color:#0B0E14;border:1px solid var(--text)}
+.ghost{background:none;color:var(--text);border:1px solid var(--line-2)}
+.ghost:hover{border-color:var(--text)}
+.ghost[aria-pressed="true"]{border-color:#ff3b5c;color:#ff8fa3}
+.liga{font:500 12px/1 "Space Grotesk",sans-serif;color:var(--muted);text-decoration:none;
+  border:1px solid var(--line);border-radius:99px;padding:10px 15px;justify-self:start;transition:.18s}
+.liga:hover{color:var(--text);border-color:var(--line-2)}
+.liga::after{content:" ↗";opacity:.5}
+.nota{font:400 10.5px/1.5 "IBM Plex Mono",monospace;color:var(--muted)}
+
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);z-index:70;
+  background:var(--text);color:#0B0E14;font:600 13px/1.3 "Space Grotesk",sans-serif;
+  border-radius:99px;padding:11px 18px;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 32px);
+}
+.toast.show{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="inner">
+    <div class="brand">
+      <h1>One Piece do J</h1>
+      <a class="voltar" href="./">← Pokédex</a>
+    </div>
+
+    <div class="abas" role="tablist">
+      <button class="chip" role="tab" data-aba="colecao" aria-selected="true">Coleção</button>
+      <button class="chip" role="tab" data-aba="desejos" aria-selected="false">Desejos</button>
+    </div>
+
+    <div id="topo-colecao">
+      <div class="count"><b id="n-tenho">0</b><span id="n-rotulo">de 0 nesta coleção</span></div>
+      <div class="bar"><div class="bar-fill" id="barra"></div></div>
+      <div class="hint">
+        <span>No total <i id="n-total">0</i> cartas</span>
+        <span><span class="dot" id="sync-dot"></span><span id="sync">Sincronização…</span></span>
+      </div>
+      <div class="controls">
+        <select id="set" class="select" aria-label="Coleção"><option>Carregando coleções…</option></select>
+      </div>
+      <div class="controls">
+        <input type="search" id="busca" class="search" placeholder="Nome ou código (ex.: Zoro, OP01-001)"
+               aria-label="Buscar carta" autocomplete="off" enterkeyhint="search">
+        <div class="filters" role="group" aria-label="Mostrar">
+          <button class="chip" data-f="todas" aria-pressed="true">Todas</button>
+          <button class="chip" data-f="tenho" aria-pressed="false">Tenho</button>
+          <button class="chip" data-f="faltam" aria-pressed="false">Faltam</button>
+          <button class="chip" id="especiais" aria-pressed="false" title="Paralelas, SP, Alternate Art e reimpressões de outras coleções">Especiais</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="topo-desejos" hidden>
+      <div class="count"><b id="d-n">0</b><span id="d-rotulo">cartas na lista de desejos</span></div>
+      <div class="hint">
+        <span>Total estimado <i id="d-soma">—</i></span>
+        <span>Preço do TCGplayer (EUA) no dólar de hoje · momento pelos últimos 14 dias</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid" id="grade"></div>
+  <p class="carregando" id="carregando">Buscando as cartas…</p>
+  <p class="vazio" id="vazio" hidden></p>
+</main>
+
+<div class="modal" id="visor" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="v-nome">
+    <button class="fechar" id="v-fechar" aria-label="Fechar">✕</button>
+    <div class="v-img"><img id="v-img" alt=""></div>
+    <div class="v-info">
+      <div class="v-num" id="v-num"></div>
+      <div class="v-nome" id="v-nome"></div>
+      <div class="v-preco" id="v-preco"></div>
+      <div class="v-momento" id="v-momento"></div>
+      <div class="acoes">
+        <button class="primario" id="v-tenho">Tenho esta</button>
+        <button class="ghost" id="v-desejo" aria-pressed="false">♡ Quero esta</button>
+      </div>
+      <a class="liga" id="v-liga" target="_blank" rel="noopener noreferrer">Ver preços na LigaOnePiece</a>
+      <p class="nota">O preço é de referência: média do TCGplayer (EUA). O preço no Brasil está na LigaOnePiece, que lista todas as versões desta carta.</p>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+const $ = s => document.querySelector(s);
+
+/* ============================================================
+   CONFIGURAÇÃO
+   ============================================================ */
+
+const API  = "https://optcgapi.com/api";
+const SUPA = {
+  URL:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/onepiece_sincronizar",
+  CHAVE:"sb_publishable_csevEN_U9LZ7okLJrnhz9g_04ZMNGYh",   // pública por natureza
+  CODIGO:"pokedex.sync.codigo.v1"                              // o mesmo código da Pokédex
+};
+const K = {
+  TENHO:"onepiece.tenho.v1",           DESEJOS:"onepiece.desejos.v1",
+  BASE_T:"onepiece.sync.base.tenho.v1", BASE_D:"onepiece.sync.base.desejos.v1",
+  BASE_COD:"onepiece.sync.base.codigo.v1",
+  SET:"onepiece.set.v1", ESP:"onepiece.especiais.v1", ABA:"onepiece.aba.v1", DOLAR:"onepiece.dolar.v1"
+};
+/* as cartas da lista de Promos usam o código de uma carta de booster
+   (a API reaproveita), então ganham "PR_" para não marcar uma pela outra */
+const PROMO = "PR_";
+
+/* ---------- guardar neste aparelho ---------- */
+
+const ler    = (k, padrao) => { try{ const v = localStorage.getItem(k); return v == null ? padrao : JSON.parse(v); }catch(e){ return padrao; } };
+const gravar = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+
+let tenho   = new Set(ler(K.TENHO, []));
+let desejos = new Set(ler(K.DESEJOS, []));
+
+function salvar(){
+  gravar(K.TENHO, [...tenho]);
+  gravar(K.DESEJOS, [...desejos]);
+  clearTimeout(salvar._t);
+  salvar._t = setTimeout(() => Nuvem.sincronizar(), 600);
+}
+
+function aviso(msg){
+  const t = $("#toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(aviso._t);
+  aviso._t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ============================================================
+   CARTAS — optcgapi.com
+   ============================================================ */
+
+const cache = new Map();   // caminho → promessa (vale enquanto a página estiver aberta)
+function pegar(caminho){
+  if (!cache.has(caminho)) cache.set(caminho,
+    fetch(`${API}/${caminho}/`)
+      .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .catch(e => { cache.delete(caminho); throw e; }));
+  return cache.get(caminho);
+}
+
+/* ------------------------------------------------------------
+   A IDENTIDADE DE CADA CARTA (o que vai para a nuvem)
+   O código da API sozinho se repete: a Vivi "SP" da OP-18 usa o
+   mesmo código da Vivi normal da OP-13, e na PRB-01 a Jolly Roger
+   Foil e a Alternate Art dividem um código. Então:
+   - carta da própria coleção → o código     (OP01-077_p1)
+   - reimpressão de outra     → coleção_código (OP-18_OP13-012)
+   - promo                    → PR_código     (PR_OP09-077)
+   - código repetido na mesma coleção → + _ e 5 letras do nome
+   Testado com as 5.613 cartas da API: nenhuma repete.
+   ------------------------------------------------------------ */
+const limpo    = id => String(id).replace(/\.(jpe?g|png|webp)$/i, "").replace(/[^A-Za-z0-9_-]/g, "");
+const prefixo  = num => num.split("-")[0];
+const proprios = setId => /^[A-Z]+-\d+$/.test(setId) ? [setId.replace("-", "")] : setId.split("-");
+function resumo(s){   // 5 letras que dependem só do nome
+  let x = 5381;
+  for (const ch of s) x = (Math.imul(x, 33) ^ ch.codePointAt(0)) >>> 0;
+  return x.toString(36).slice(-5).padStart(5, "0");
+}
+
+/* uma carta da API → o que a página usa (a identidade vem depois, em cartasDoSet) */
+function carta(c, s){
+  const promo = s.tipo === "promo";
+  const num = c.card_set_id || limpo(c.card_image_id).split("_")[0];
+  const reimpressao = !promo && !proprios(s.id).includes(prefixo(num));
+  return {
+    id:null,
+    idApi: c.card_image_id,
+    num,
+    nome: c.card_name || num,
+    set: c.set_id || s.id, setNome: c.set_name || s.nome,
+    rar: c.rarity || "",
+    img: typeof c.card_image === "string" && c.card_image.startsWith("https://") ? c.card_image : null,
+    usd: typeof c.market_price === "number" ? c.market_price : null,
+    paralela: c.card_image_id !== c.card_set_id,
+    reimpressao,
+    especial: !promo && (c.card_image_id !== c.card_set_id || reimpressao),
+    deck: s.tipo === "deck",
+    promo
+  };
+}
+
+/* "OP01-001" antes de "OP01-001_p1", e "OP01-002" depois dos dois */
+const ordenar = (a, b) => a.num.localeCompare(b.num, undefined, { numeric:true }) ||
+                          a.idApi.localeCompare(b.idApi, undefined, { numeric:true }) ||
+                          a.nome.localeCompare(b.nome);
+
+let SETS = [];   // { id, nome, tipo: booster | deck | promo }
+async function carregarSets(){
+  const [sets, decks] = await Promise.all([pegar("allSets"), pegar("allDecks").catch(() => [])]);
+  SETS = [
+    ...sets.map(s => ({ id:s.set_id, nome:s.set_name, tipo:"booster" })).reverse(),   // mais nova primeiro
+    ...decks.map(d => ({ id:d.structure_deck_id, nome:d.structure_deck_name, tipo:"deck" }))
+            .sort((a, b) => b.id.localeCompare(a.id, undefined, { numeric:true })),
+    { id:"PROMOS", nome:"Promos (cartas de evento, coleções especiais…)", tipo:"promo" }
+  ];
+}
+
+const listas = new Map();   // coleção → promessa da lista pronta
+function cartasDoSet(s){
+  if (!listas.has(s.id)) listas.set(s.id, montarSet(s).catch(e => { listas.delete(s.id); throw e; }));
+  return listas.get(s.id);
+}
+
+async function montarSet(s){
+  const caminho = s.tipo === "deck" ? `decks/${s.id}` : s.tipo === "promo" ? "allPromos" : `sets/${s.id}`;
+  const brutas = (await pegar(caminho)).filter(c => c && c.card_image_id);
+  const nomes = new Map();   // código → nomes diferentes com esse código
+  brutas.forEach(c => {
+    const k = limpo(c.card_image_id);
+    if (!nomes.has(k)) nomes.set(k, new Set());
+    nomes.get(k).add(c.card_name || "");
+  });
+  const vistas = new Set(), lista = [];
+  for (const c of brutas){
+    const x = carta(c, s);
+    const cod = limpo(c.card_image_id);
+    let id = x.promo ? PROMO + cod : x.reimpressao ? `${s.id}_${cod}` : cod;
+    if (nomes.get(cod).size > 1) id += "_" + resumo(c.card_name || "");
+    if (vistas.has(id)) continue;   // a API às vezes repete a mesma carta
+    vistas.add(id);
+    x.id = id;
+    lista.push(x);
+  }
+  /* as cartas da própria coleção primeiro, depois as reimpressões de outras */
+  return lista.sort((a, b) => a.reimpressao - b.reimpressao || ordenar(a, b));
+}
+
+/* uma carta pela identidade guardada (para a lista de desejos) */
+async function cartaPorId(id){
+  let onde;
+  if (id.startsWith(PROMO)) onde = SETS.filter(s => s.tipo === "promo");
+  else {
+    const doSet = SETS.find(s => s.tipo !== "promo" && id.startsWith(s.id + "_"));
+    onde = doSet ? [doSet] : SETS.filter(s => s.tipo !== "promo" && proprios(s.id).includes(prefixo(id)));
+  }
+  for (const s of onde){
+    const c = (await cartasDoSet(s)).find(x => x.id === id);
+    if (c) return c;
+  }
+  return null;
+}
+
+/* ============================================================
+   PREÇO — TCGplayer (dólar) no real de hoje, e o momento de compra
+   pelos últimos 14 dias (promos não têm histórico na API)
+   ============================================================ */
+
+let DOLAR = null;
+async function carregarDolar(){
+  const c = ler(K.DOLAR, null);
+  if (c && Date.now() - c.em < 6 * 36e5) return DOLAR = c.valor;
+  try{
+    const r = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
+    const v = +(await r.json()).USDBRL.bid;
+    if (v > 0){ gravar(K.DOLAR, { em:Date.now(), valor:v }); return DOLAR = v; }
+  }catch(e){}
+  return DOLAR = c?.valor ?? null;
+}
+
+const reais = v => v.toLocaleString("pt-BR", { style:"currency", currency:"BRL" });
+const emReais = usd => usd != null && DOLAR ? reais(usd * DOLAR) : null;
+
+async function momento(c){
+  if (c.promo) return null;
+  const caminho = `${c.deck ? "decks" : "sets"}/card/twoweeks/${encodeURIComponent(c.num)}`;
+  let h;
+  try{
+    /* o mesmo código aparece em várias coleções e versões: casa coleção e nome */
+    const lista = (await pegar(caminho)).filter(x => x.card_image_id === c.idApi && (!x.set_id || x.set_id === c.set));
+    h = lista.find(x => x.card_name === c.nome) ?? (lista.length === 1 ? lista[0] : null);
+  }catch(e){ return null; }
+  if (!h || typeof h.market_price !== "number") return null;
+  const dias = [h.market_price];
+  for (let i = 1; i <= 13; i++){
+    const v = h[`Day${i}_Market_Price`];
+    if (typeof v === "number") dias.push(v);
+  }
+  if (dias.length < 4) return null;
+  const media = dias.reduce((a, b) => a + b, 0) / dias.length;
+  const dif = media ? (h.market_price - media) / media : 0;
+  return {
+    hoje:h.market_price, media, menor:Math.min(...dias), maior:Math.max(...dias), dif,
+    tipo: dif <= -0.1 ? "bom" : dif >= 0.1 ? "caro" : "normal"
+  };
+}
+
+const SELO = { bom:"Bom momento", normal:"Preço normal", caro:"Caro agora" };
+const pct  = d => `${Math.abs(Math.round(d * 100))}%`;
+
+/* ============================================================
+   LIGAONEPIECE — a busca pelo código da carta (?view=cards/search&card=OP01-077)
+   lista todas as versões dela com o preço em reais: a normal, a paralela,
+   a Box Topper, as promos… O link direto da página da carta falha quando
+   o nome ou o sufixo da Liga não batem (a Box Topper é "-BT", não "-PAR";
+   o EB-01 não abre), e a busca nunca falha.
+   ============================================================ */
+
+const linkLiga = c => `https://www.ligaonepiece.com.br/?view=cards/search&card=${encodeURIComponent(c.num)}`;
+
+/* ============================================================
+   SINCRONIZAÇÃO — o mesmo código secreto da Pokédex.
+   Só vai o que mudou desde a última vez, então um aparelho
+   não apaga o outro.
+   ============================================================ */
+
+const Nuvem = {
+  _fila:Promise.resolve(),
+
+  mostrar(texto, ok = false){
+    $("#sync").textContent = texto;
+    $("#sync-dot").classList.toggle("ok", ok);
+  },
+
+  sincronizar(){
+    this._fila = this._fila.then(() => this._rodar());
+    return this._fila;
+  },
+
+  async _rodar(){
+    let codigo = null;
+    try{ codigo = localStorage.getItem(SUPA.CODIGO); }catch(e){}
+    if (!codigo){ this.mostrar("Só neste aparelho · ligue a sincronização na Pokédex"); return; }
+
+    /* trocaram o código na Pokédex: o que a nuvem tinha antes não vale mais */
+    if (ler(K.BASE_COD, null) !== codigo){
+      gravar(K.BASE_T, []); gravar(K.BASE_D, []); gravar(K.BASE_COD, codigo);
+    }
+    const baseT = new Set(ler(K.BASE_T, [])), baseD = new Set(ler(K.BASE_D, []));
+    const envT = new Set(tenho), envD = new Set(desejos);
+
+    try{
+      const r = await fetch(SUPA.URL, {
+        method:"POST",
+        headers:{ apikey:SUPA.CHAVE, "Content-Type":"application/json" },
+        body:JSON.stringify({
+          codigo,
+          tenho_add:  [...envT].filter(k => !baseT.has(k)),
+          tenho_rem:  [...baseT].filter(k => !envT.has(k)),
+          desejos_add:[...envD].filter(k => !baseD.has(k)),
+          desejos_rem:[...baseD].filter(k => !envD.has(k))
+        })
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const resp = await r.json();
+      if (localStorage.getItem(SUPA.CODIGO) !== codigo) return;   // trocaram o código no meio
+      if (!resp.encontrado){ this.mostrar("Código da Pokédex não achado na nuvem"); return; }
+
+      /* o que mudou enquanto a resposta vinha continua valendo */
+      const juntar = (agora, enviado, nuvem) => {
+        const novo = new Set(nuvem);
+        agora.forEach(k => { if (!enviado.has(k)) novo.add(k); });
+        enviado.forEach(k => { if (!agora.has(k)) novo.delete(k); });
+        return novo;
+      };
+      const iguais = (a, b) => a.size === b.size && [...a].every(k => b.has(k));
+      const novoT = juntar(tenho, envT, resp.tenho || []);
+      const novoD = juntar(desejos, envD, resp.desejos || []);
+      const mudou = !iguais(novoT, tenho) || !iguais(novoD, desejos);
+      tenho = novoT; desejos = novoD;
+      gravar(K.BASE_T, resp.tenho || []); gravar(K.BASE_D, resp.desejos || []);
+      gravar(K.TENHO, [...tenho]); gravar(K.DESEJOS, [...desejos]);
+      if (mudou) pintar();
+      this.mostrar("Sincronizado com a Pokédex", true);
+    }catch(e){
+      this.mostrar("Sem conexão · tento de novo depois");
+    }
+  }
+};
+
+/* ============================================================
+   TELA
+   ============================================================ */
+
+let aba    = ler(K.ABA, "colecao") === "desejos" ? "desejos" : "colecao";
+let filtro = "todas";
+let verEspeciais = ler(K.ESP, false) === true;
+let setAtual = null;
+let cartasAtuais = [];
+let vez = 0;   // ignora a resposta de uma busca antiga
+
+/* um cartão da grade */
+function cartao(c, comPreco = false){
+  const item = document.createElement("div");
+  item.className = "op" + (tenho.has(c.id) ? " tem" : "");
+  item.dataset.id = c.id;
+
+  const b = document.createElement("button");
+  b.className = "op-btn";
+  b.setAttribute("aria-label", `${c.nome}, ${c.num}`);
+  const capa = document.createElement("span");
+  capa.className = "op-img";
+  if (c.img){
+    const img = new Image();
+    img.alt = ""; img.loading = "lazy"; img.decoding = "async"; img.src = c.img;
+    img.onerror = () => { img.remove(); semImagem(capa, c); };
+    capa.append(img);
+  } else semImagem(capa, c);
+  const num = document.createElement("span");
+  num.className = "op-num";
+  num.textContent = [c.num, c.rar, tipoEspecial(c)].filter(Boolean).join(" · ");
+  const nome = document.createElement("span");
+  nome.className = "op-nome";
+  nome.textContent = c.nome;
+  b.append(capa, num, nome);
+
+  if (comPreco){
+    const preco = document.createElement("span");
+    preco.className = "op-preco";
+    preco.textContent = emReais(c.usd) ?? "sem preço";
+    const selo = document.createElement("span");
+    selo.className = "selo";
+    selo.textContent = c.promo ? "sem histórico" : "…";
+    b.append(preco, selo);
+    if (!c.promo) momento(c).then(m => {
+      selo.textContent = m ? SELO[m.tipo] : "sem histórico";
+      if (m) selo.classList.add(m.tipo);
+    });
+  }
+  b.addEventListener("click", () => Visor.abrir(c));
+
+  const marcar = document.createElement("button");
+  marcar.className = "marcar";
+  marcar.textContent = "✓";
+  const pintarMarca = () => {
+    const tem = tenho.has(c.id);
+    marcar.setAttribute("aria-pressed", tem);
+    marcar.setAttribute("aria-label", tem ? `Tirar ${c.nome} da coleção` : `Marcar ${c.nome} como minha`);
+    item.classList.toggle("tem", tem);
+  };
+  pintarMarca();
+  marcar.addEventListener("click", () => { alternarTenho(c); pintarMarca(); });
+
+  item.append(b, marcar);
+  if (desejos.has(c.id)){
+    const cor = document.createElement("span");
+    cor.className = "coracao-mini"; cor.textContent = "♥"; cor.style.color = "#ff3b5c";
+    item.append(cor);
+  }
+  return item;
+}
+
+const tipoEspecial = c => c.reimpressao ? "reimpressão" : c.paralela && !c.promo ? "especial" : "";
+
+function semImagem(capa, c){
+  const s = document.createElement("span");
+  s.className = "sem"; s.textContent = `${c.num}\nsem imagem`;
+  capa.append(s);
+}
+
+function alternarTenho(c){
+  if (tenho.has(c.id)){
+    tenho.delete(c.id);
+    aviso(`${c.nome} saiu da coleção.`);
+  } else {
+    tenho.add(c.id);
+    const saiu = desejos.delete(c.id);
+    aviso(`${c.nome} na coleção.` + (saiu ? " Saiu da lista de desejos." : ""));
+  }
+  salvar();
+  contar();
+  if (aba === "desejos") pintarDesejos();
+}
+
+function alternarDesejo(c){
+  if (desejos.has(c.id)){ desejos.delete(c.id); aviso("Tirada da lista de desejos."); }
+  else { desejos.add(c.id); aviso("♥ Na lista de desejos."); }
+  salvar();
+}
+
+/* ---------- aba Coleção ---------- */
+
+function preencherSelect(){
+  const sel = $("#set");
+  sel.replaceChildren();
+  const grupos = [["booster", "Boosters"], ["deck", "Decks iniciais"], ["promo", "Promos"]];
+  for (const [tipo, rotulo] of grupos){
+    const g = document.createElement("optgroup");
+    g.label = rotulo;
+    SETS.filter(s => s.tipo === tipo).forEach(s => {
+      const o = document.createElement("option");
+      o.value = s.id;
+      o.textContent = s.tipo === "promo" ? s.nome : `${s.id} · ${s.nome}`;
+      g.append(o);
+    });
+    if (g.children.length) sel.append(g);
+  }
+  const salvo = ler(K.SET, null);
+  setAtual = SETS.find(s => s.id === salvo) ?? SETS.find(s => s.tipo === "booster") ?? SETS[0];
+  sel.value = setAtual.id;
+}
+
+async function abrirSet(){
+  const minha = ++vez;
+  $("#grade").replaceChildren();
+  $("#vazio").hidden = true;
+  $("#carregando").hidden = false;
+  $("#carregando").textContent = "Buscando as cartas…";
+  try{
+    const lista = await cartasDoSet(setAtual);
+    if (minha !== vez) return;
+    cartasAtuais = lista;
+    $("#carregando").hidden = true;
+    pintar();
+  }catch(e){
+    if (minha !== vez) return;
+    $("#carregando").textContent = "Não consegui buscar as cartas agora. Confira a internet e tente de novo.";
+  }
+}
+
+const semAcento = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function visiveis(){
+  const q = semAcento($("#busca").value.trim());
+  return cartasAtuais.filter(c =>
+    (verEspeciais || !c.especial) &&
+    (filtro === "todas" || (filtro === "tenho") === tenho.has(c.id)) &&
+    (!q || semAcento(`${c.nome} ${c.num} ${c.idApi} ${c.rar}`).includes(q)));
+}
+
+function contar(){
+  const universo = cartasAtuais.filter(c => verEspeciais || !c.especial);
+  const n = universo.filter(c => tenho.has(c.id)).length;
+  $("#n-tenho").textContent = n;
+  $("#n-rotulo").textContent = `de ${universo.length} nesta coleção`;
+  $("#barra").style.width = universo.length ? `${(n / universo.length) * 100}%` : "0%";
+  $("#n-total").textContent = tenho.size;
+  $("#d-n").textContent = desejos.size;
+}
+
+function pintar(){
+  if (aba === "desejos") return pintarDesejos();
+  contar();
+  if ($("#carregando").hidden === false && !cartasAtuais.length) return;
+  const lista = visiveis();
+  $("#grade").replaceChildren(...lista.map(c => cartao(c)));
+  const vazio = $("#vazio");
+  vazio.hidden = lista.length > 0 || !cartasAtuais.length;
+  vazio.textContent = filtro === "tenho" ? "Nenhuma carta marcada nesta coleção ainda."
+                    : filtro === "faltam" ? "Você tem todas desta coleção!"
+                    : "Nenhuma carta encontrada.";
+}
+
+/* ---------- aba Desejos ---------- */
+
+async function pintarDesejos(){
+  contar();
+  const minha = ++vez;
+  $("#vazio").hidden = true;
+  if (!desejos.size){
+    $("#grade").replaceChildren();
+    $("#carregando").hidden = true;
+    $("#vazio").hidden = false;
+    $("#vazio").innerHTML = "Sua lista de desejos está vazia.<br>Abra uma carta na aba Coleção e toque em ♡ Quero esta.";
+    $("#d-soma").textContent = "—";
+    return;
+  }
+  $("#carregando").hidden = false;
+  $("#carregando").textContent = "Buscando as cartas da lista…";
+  const [cartas] = await Promise.all([
+    Promise.all([...desejos].map(id => cartaPorId(id).catch(() => null))),
+    carregarDolar()
+  ]);
+  if (minha !== vez) return;
+  $("#carregando").hidden = true;
+  const achadas = cartas.filter(Boolean).sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0));
+  $("#grade").replaceChildren(...achadas.map(c => cartao(c, true)));
+  const soma = achadas.reduce((t, c) => t + (c.usd ?? 0), 0);
+  $("#d-soma").textContent = DOLAR ? reais(soma * DOLAR) : "—";
+  if (achadas.length < desejos.size){
+    $("#vazio").hidden = false;
+    $("#vazio").textContent = `${desejos.size - achadas.length} carta(s) da lista não carregaram. Tente de novo mais tarde.`;
+  }
+}
+
+/* ---------- trocar de aba ---------- */
+
+function mostrarAba(qual){
+  aba = qual;
+  gravar(K.ABA, qual);
+  document.querySelectorAll("[data-aba]").forEach(b => b.setAttribute("aria-selected", b.dataset.aba === qual));
+  $("#topo-colecao").hidden = qual !== "colecao";
+  $("#topo-desejos").hidden = qual !== "desejos";
+  if (qual === "colecao"){
+    vez++;
+    $("#vazio").hidden = true;
+    if (cartasAtuais.length){ $("#carregando").hidden = true; pintar(); }
+    else abrirSet();
+  } else pintarDesejos();
+}
+
+/* ============================================================
+   JANELA DA CARTA
+   ============================================================ */
+
+const Visor = {
+  c:null,
+
+  async abrir(c){
+    this.c = c;
+    const img = $("#v-img");
+    img.removeAttribute("src");
+    if (c.img) img.src = c.img;
+    $("#v-num").textContent = [c.num, c.rar, tipoEspecial(c), c.setNome].filter(Boolean).join(" · ");
+    $("#v-nome").textContent = c.nome;
+    $("#v-liga").href = linkLiga(c);
+    this.botoes();
+    $("#v-preco").textContent = "…";
+    $("#v-momento").textContent = "";
+    $("#visor").hidden = false;
+
+    await carregarDolar();
+    if (this.c !== c) return;
+    const br = emReais(c.usd);
+    $("#v-preco").innerHTML = "";
+    $("#v-preco").append(br ?? "Sem preço");
+    if (c.usd != null){
+      const s = document.createElement("small");
+      s.textContent = `${c.usd.toLocaleString("pt-BR", { style:"currency", currency:"USD" })} no TCGplayer` +
+                      (DOLAR ? ` · dólar a ${reais(DOLAR)}` : "");
+      $("#v-preco").append(s);
+    }
+
+    if (c.promo){ $("#v-momento").textContent = "Promos não têm histórico de preço na fonte."; return; }
+    $("#v-momento").textContent = "Vendo o preço dos últimos 14 dias…";
+    const m = await momento(c);
+    if (this.c !== c) return;
+    if (!m){ $("#v-momento").textContent = "Sem histórico de preço para esta carta."; return; }
+    const texto = m.tipo === "bom"  ? `está ${pct(m.dif)} abaixo da média dos últimos 14 dias.`
+                : m.tipo === "caro" ? `está ${pct(m.dif)} acima da média dos últimos 14 dias. Vale esperar.`
+                :                     `perto da média dos últimos 14 dias (${Math.round(m.dif * 100) > 0 ? "+" : Math.round(m.dif * 100) < 0 ? "-" : ""}${pct(m.dif)}).`;
+    const faixa = DOLAR ? ` Nos 14 dias variou de ${reais(m.menor * DOLAR)} a ${reais(m.maior * DOLAR)}.` : "";
+    $("#v-momento").innerHTML = "";
+    const b = document.createElement("b");
+    b.textContent = SELO[m.tipo] + ": ";
+    $("#v-momento").append(b, texto + faixa);
+  },
+
+  botoes(){
+    const c = this.c;
+    const tem = tenho.has(c.id), quer = desejos.has(c.id);
+    $("#v-tenho").textContent = tem ? "Tirar da coleção" : "Tenho esta";
+    $("#v-tenho").className = tem ? "ghost" : "primario";
+    $("#v-desejo").textContent = quer ? "♥ Na lista de desejos" : "♡ Quero esta";
+    $("#v-desejo").setAttribute("aria-pressed", quer);
+  },
+
+  fechar(){ $("#visor").hidden = true; this.c = null; }
+};
+
+$("#v-tenho").addEventListener("click", () => {
+  const c = Visor.c; if (!c) return;
+  alternarTenho(c);
+  Visor.botoes();
+  atualizarCartao(c);
+});
+$("#v-desejo").addEventListener("click", () => {
+  const c = Visor.c; if (!c) return;
+  alternarDesejo(c);
+  Visor.botoes();
+  if (aba === "desejos") pintarDesejos(); else atualizarCartao(c);
+});
+$("#v-fechar").addEventListener("click", () => Visor.fechar());
+$("#visor").addEventListener("click", e => { if (e.target.id === "visor") Visor.fechar(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#visor").hidden) Visor.fechar(); });
+
+/* repinta só o cartão daquela carta, sem refazer a grade */
+function atualizarCartao(c){
+  const velho = [...document.querySelectorAll("#grade .op")].find(el => el.dataset.id === c.id);
+  if (velho && aba === "colecao"){
+    if ((filtro === "tenho" && !tenho.has(c.id)) || (filtro === "faltam" && tenho.has(c.id))) pintar();
+    else velho.replaceWith(cartao(c));
+  }
+}
+
+/* ============================================================
+   CONTROLES E INÍCIO
+   ============================================================ */
+
+document.querySelectorAll("[data-aba]").forEach(b => b.addEventListener("click", () => mostrarAba(b.dataset.aba)));
+
+document.querySelectorAll("[data-f]").forEach(b => b.addEventListener("click", () => {
+  filtro = b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x === b));
+  pintar();
+}));
+
+$("#especiais").setAttribute("aria-pressed", verEspeciais);
+$("#especiais").addEventListener("click", () => {
+  verEspeciais = !verEspeciais;
+  gravar(K.ESP, verEspeciais);
+  $("#especiais").setAttribute("aria-pressed", verEspeciais);
+  pintar();
+});
+
+$("#busca").addEventListener("input", () => pintar());
+
+$("#set").addEventListener("change", e => {
+  setAtual = SETS.find(s => s.id === e.target.value) ?? setAtual;
+  gravar(K.SET, setAtual.id);
+  $("#busca").value = "";
+  abrirSet();
+});
+
+/* voltou para a aba do navegador: traz o que mudou em outro aparelho */
+document.addEventListener("visibilitychange", () => { if (!document.hidden) Nuvem.sincronizar(); });
+
+(async function iniciar(){
+  contar();
+  Nuvem.sincronizar();
+  carregarDolar();
+  try{
+    await carregarSets();
+    preencherSelect();
+  }catch(e){
+    $("#carregando").textContent = "Não consegui buscar as coleções agora. Confira a internet e recarregue.";
+    return;
+  }
+  mostrarAba(aba);
+})();
+</script>
+</body>
+</html>
