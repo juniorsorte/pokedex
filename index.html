@@ -469,6 +469,20 @@ body.sem-geracao .s-ger{display:none}
   .search{flex:1 1 100%;order:-1}
   .select{flex:1 1 calc(50% - 4px)}
 }
+/* aba Cartas */
+.abas{display:flex;gap:6px;margin-bottom:14px}
+.cartas-grid{grid-template-columns:repeat(auto-fill,minmax(clamp(130px,16vw,190px),1fr))}
+.carta{display:flex;flex-direction:column;gap:4px;padding:8px 8px 12px;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r);color:inherit;text-decoration:none;transition:transform .18s,border-color .25s}
+.carta:hover{transform:translateY(-3px);border-color:var(--line-2)}
+.carta:focus-visible{outline:2px solid #6EA8FF;outline-offset:2px}
+.carta img{width:100%;aspect-ratio:367/512;border-radius:8px;background:var(--surface-2);margin-bottom:4px}
+.carta .c-num{font:500 11px "IBM Plex Mono",monospace;color:var(--muted)}
+.carta .c-nome{font-weight:600;font-size:14px}
+.carta .c-rar{font-size:11px;color:var(--muted)}
+.carta .c-preco{font:600 13px "IBM Plex Mono",monospace;margin-top:4px}
+.carta .c-faixa{font:500 11px "IBM Plex Mono",monospace;color:var(--muted)}
+.cartas-vazio{padding:40px 0;text-align:center;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -508,6 +522,30 @@ body.sem-geracao .s-ger{display:none}
       </div>
     </div>
 
+    <div class="abas filters" role="tablist" aria-label="Seções">
+      <button class="chip" role="tab" id="aba-fichario" data-aba="fichario" aria-selected="true">Fichário</button>
+      <button class="chip" role="tab" id="aba-maos" data-aba="maos" aria-selected="false">Em mãos</button>
+      <button class="chip" role="tab" id="aba-cartas" data-aba="cartas" aria-selected="false">Cartas</button>
+    </div>
+
+    <div id="cartas-topo" hidden>
+      <div class="count"><b id="k-total">0</b><span>cartas · <span id="k-colecao"></span></span></div>
+      <div class="hint">
+        <span>Pago <i id="k-pago"></i></span>
+        <span>Valor na Liga <i id="k-valor"></i></span>
+        <span>Preços de <i id="k-data"></i></span>
+      </div>
+      <div class="controls">
+        <input type="search" id="k-busca" class="search" placeholder="Buscar carta por nome ou número…" autocomplete="off">
+        <select id="k-rar" class="select" aria-label="Raridade"><option value="">Todas as raridades</option></select>
+        <select id="k-ordem" class="select" aria-label="Ordem">
+          <option value="n">Por número</option>
+          <option value="v">Mais valiosas</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="dex-topo">
     <div class="count"><b id="c-own">0</b><span>/ <span id="c-total">1025</span> Pokémon</span></div>
     <div class="bar"><div class="bar-fill" id="bar"></div></div>
     <div class="hint">
@@ -533,10 +571,16 @@ body.sem-geracao .s-ger{display:none}
       </select>
       <select id="tipo" class="select" aria-label="Tipo" disabled><option value="">Todos os tipos</option></select>
     </div>
+    </div>
   </div>
 </header>
 
-<div class="wrap">
+<div class="wrap" id="cartas-wrap" hidden>
+  <main class="grid cartas-grid" id="cartas-grid"></main>
+  <div class="cartas-vazio" id="cartas-vazio" hidden>Nenhuma carta encontrada.</div>
+</div>
+
+<div class="wrap" id="dex-wrap">
   <div class="tela" id="tela">
     <b>Preparando sua Pokédex</b>
     Buscando os 1025 Pokémon. Isso acontece só desta vez.
@@ -692,11 +736,10 @@ const nomeBonito = b =>
    ============================================================ */
 
 const Salvo = {
-  COLECAO:"pokedex.colecao.v1",
   DADOS:"pokedex.dados.v1",
   SORTEIOS:"pokedex.sorteios.v1",
   onde:"navegador",
-  _t:null,
+  _t:{},
 
   async ler(chave){
     if (window.storage){
@@ -712,18 +755,39 @@ const Salvo = {
     else localStorage.setItem(chave, texto);
   },
 
-  /* espera 250ms para não gravar a cada clique solto */
-  colecao(set){
-    clearTimeout(this._t);
-    this._t = setTimeout(async ()=>{
+  /* espera 250ms para não gravar a cada clique solto.
+     O id da Pokédex é fixado na chamada: trocar de aba no meio
+     da espera não faz gravar na chave errada. */
+  colecao(set, id = dexAtual){
+    clearTimeout(this._t[id]);
+    this._t[id] = setTimeout(async ()=>{
       try{
-        await this.gravar(this.COLECAO, JSON.stringify([...set].sort((a,b)=>a-b)));
+        await this.gravar(DEXES[id].COLECAO, JSON.stringify([...set].sort((a,b)=>a-b)));
         status(true);
       }catch(e){ status(false); }
       Nuvem.sincronizar();
     }, 250);
   }
 };
+
+/* ============================================================
+   DUAS POKÉDEX — Fichário (a de sempre) e Em mãos.
+   Cada uma tem a sua lista; "tenho" é sempre a da aba aberta.
+   O Fichário mantém as chaves antigas: nada a migrar.
+   ============================================================ */
+
+const DEXES = {
+  fichario:{ nome:"Fichário", COLECAO:"pokedex.colecao.v1",      BASE:"pokedex.sync.base.v1",      sufixo:""     },
+  maos:    { nome:"Em mãos",  COLECAO:"pokedex.colecao.maos.v1", BASE:"pokedex.sync.base.maos.v1", sufixo:"MAOS" }
+};
+let dexAtual = "fichario";
+const colecoes = { fichario:new Set(), maos:new Set() };
+
+/* troca a lista inteira de uma Pokédex, mantendo "tenho" apontado para a aberta */
+function trocarColecao(id, set){
+  colecoes[id] = set;
+  if (id === dexAtual) tenho = set;
+}
 
 /* ============================================================
    SINCRONIZAÇÃO — Supabase, sem login: um código secreto
@@ -735,7 +799,7 @@ const Nuvem = {
   URL:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_sincronizar",
   CHAVE:"sb_publishable_csevEN_U9LZ7okLJrnhz9g_04ZMNGYh",   // pública por natureza
   CODIGO:"pokedex.sync.codigo.v1",
-  BASE:"pokedex.sync.base.v1",      // como a nuvem estava na última sincronização
+  /* como a nuvem estava na última sincronização: DEXES[id].BASE, um por Pokédex */
   _fila:Promise.resolve(),
 
   mostrar(texto){ $("#sync-sub").textContent = texto; },
@@ -761,30 +825,41 @@ const Nuvem = {
     try{
       const codigo = await Salvo.ler(this.CODIGO);
       if (!codigo) return;
-      const base    = new Set(JSON.parse(await Salvo.ler(this.BASE) || "[]"));
-      const enviado = new Set(tenho);
-      const resp = await this.chamar({
-        codigo,
-        adicionar:[...enviado].filter(id => !base.has(id) && id >= 1 && id <= TOTAL),
-        remover:  [...base].filter(id => !enviado.has(id))
-      });
-      /* se desligaram ou trocaram o código no meio do caminho, descarta */
-      if (await Salvo.ler(this.CODIGO) !== codigo) return;
-
-      /* o que mudou enquanto a resposta vinha continua valendo */
-      const novo = new Set(resp.tenho);
-      tenho.forEach(id => { if (!enviado.has(id)) novo.add(id); });
-      enviado.forEach(id => { if (!tenho.has(id)) novo.delete(id); });
-
-      const mudou = novo.size !== tenho.size || [...novo].some(id => !tenho.has(id));
-      tenho = novo;
-      await Salvo.gravar(this.BASE, JSON.stringify(resp.tenho));
-      await Salvo.gravar(Salvo.COLECAO, JSON.stringify([...tenho].sort((a,b)=>a-b)));
-      if (mudou) repintar();
+      for (const id of Object.keys(DEXES)){
+        if (!await this._rodarDex(id, codigo)) return;
+      }
       this.mostrar("Ligado · em dia");
     }catch(e){
       this.mostrar("Sem conexão · tento de novo depois");
     }
+  },
+
+  /* cada Pokédex é uma coleção própria na nuvem: o código do aparelho
+     mais um sufixo (o Fichário usa o código puro, como sempre usou) */
+  async _rodarDex(id, codigo){
+    const { BASE, COLECAO, sufixo } = DEXES[id];
+    const base    = new Set(JSON.parse(await Salvo.ler(BASE) || "[]"));
+    const enviado = new Set(colecoes[id]);
+    const resp = await this.chamar({
+      codigo: codigo + sufixo,
+      adicionar:[...enviado].filter(n => !base.has(n) && n >= 1 && n <= TOTAL),
+      remover:  [...base].filter(n => !enviado.has(n))
+    });
+    /* se desligaram ou trocaram o código no meio do caminho, descarta */
+    if (await Salvo.ler(this.CODIGO) !== codigo) return false;
+
+    /* o que mudou enquanto a resposta vinha continua valendo */
+    const agora = colecoes[id];
+    const novo = new Set(resp.tenho);
+    agora.forEach(n => { if (!enviado.has(n)) novo.add(n); });
+    enviado.forEach(n => { if (!agora.has(n)) novo.delete(n); });
+
+    const mudou = novo.size !== agora.size || [...novo].some(n => !agora.has(n));
+    trocarColecao(id, novo);
+    await Salvo.gravar(BASE, JSON.stringify(resp.tenho));
+    await Salvo.gravar(COLECAO, JSON.stringify([...novo].sort((a,b)=>a-b)));
+    if (mudou && id === dexAtual) repintar();
+    return true;
   },
 
   gerar(){
@@ -811,11 +886,11 @@ const Nuvem = {
       if (!resp.encontrado) return aviso("Código não encontrado. Confira e tente de novo.");
     }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
 
-    await Salvo.gravar(this.BASE, "[]");
+    for (const { BASE } of Object.values(DEXES)) await Salvo.gravar(BASE, "[]");
     await Salvo.gravar(this.CODIGO, codigo);
     await this.sincronizar();
     if (novo) prompt("Sincronização ligada. Copie este código e cole no outro aparelho:", this.bonito(codigo));
-    else aviso(`Aparelho ligado: ${tenho.size} Pokémon.`);
+    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos.`);
   }
 };
 
@@ -884,7 +959,7 @@ async function baixarDados(){
    ============================================================ */
 
 let POKEMON = [];
-let tenho   = new Set();
+let tenho   = colecoes.fichario;   // a lista da Pokédex aberta (veja DEXES)
 let filtro  = { estado:"all", geracao:"", tipo:"", busca:"" };
 let pronto  = false;   // só vira true depois que a grade é montada com sucesso
 
@@ -1026,7 +1101,7 @@ function contar(){
   $("#s-own").textContent     = n;
   $("#s-missing").textContent = POKEMON.length - n;
   $("#s-pct").textContent     = pct + "%";
-  $("#menu-sub").textContent  = `${n} Pokémon na coleção`;
+  $("#menu-sub").textContent  = `${n} Pokémon · ${DEXES[dexAtual].nome}`;
 
   /* a barra é a faixa de cores dos tipos que você já capturou */
   const bar = $("#bar");
@@ -1072,10 +1147,11 @@ grid.addEventListener("click", e=>{
   if (filtro.estado !== "all") filtrar();
 });
 
-document.querySelectorAll(".chip").forEach(chip=>{
+/* só os chips de filtro: os de aba (Fichário, Em mãos, Cartas) têm a mesma classe */
+document.querySelectorAll(".chip[data-filter]").forEach(chip=>{
   chip.addEventListener("click", ()=>{
     filtro.estado = chip.dataset.filter;
-    document.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-selected", c === chip));
+    document.querySelectorAll(".chip[data-filter]").forEach(c => c.setAttribute("aria-selected", c === chip));
     filtrar();
   });
 });
@@ -1518,16 +1594,21 @@ window.addEventListener("online", ()=> Nuvem.sincronizar());
 
 /* ---------- BACKUP ---------- */
 
+/* "tenho" no backup é sempre o Fichário (era a única lista até a versão 2) */
+const emOrdem = s => [...s].sort((a,b)=>a-b);
+const resumoDex = (id, n) => id === "maos" ? `${n} em mãos` : `${n} no Fichário`;
+
 $("#exportar").addEventListener("click", ()=>{
-  const backup = { app:"pokedex-do-j", versao:2, exportadoEm:new Date().toISOString(),
-                   total:tenho.size, tenho:[...tenho].sort((a,b)=>a-b), sorteios };
+  const backup = { app:"pokedex-do-j", versao:3, exportadoEm:new Date().toISOString(),
+                   total:colecoes.fichario.size, tenho:emOrdem(colecoes.fichario),
+                   maos:emOrdem(colecoes.maos), sorteios };
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
   const a = document.createElement("a");
   a.href = url;
   a.download = `pokedex-do-j-${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  aviso(`Backup exportado com ${tenho.size} Pokémon.`);
+  aviso(`Backup exportado: ${resumoDex("fichario", colecoes.fichario.size)}, ${resumoDex("maos", colecoes.maos.size)}.`);
 });
 
 $("#importar").addEventListener("click", ()=> $("#arquivo").click());
@@ -1539,12 +1620,20 @@ $("#arquivo").addEventListener("change", async e=>{
     const d = JSON.parse(await f.text());
     const lista = Array.isArray(d) ? d : d.tenho;
     if (!Array.isArray(lista)) throw new Error();
-    const ids = lista.map(Number).filter(n => Number.isInteger(n) && n > 0);
+    const limpar = l => l.map(Number).filter(n => Number.isInteger(n) && n > 0);
 
-    if (!confirm(`O backup tem ${ids.length} Pokémon e vai substituir sua coleção atual de ${tenho.size}. Continuar?`)) return;
+    /* backup antigo (versão 2 ou lista pura) só tem o Fichário: Em mãos fica como está */
+    const novas = { fichario:limpar(lista) };
+    if (Array.isArray(d.maos)) novas.maos = limpar(d.maos);
 
-    tenho = new Set(ids);
-    Salvo.colecao(tenho);
+    const trocas = Object.entries(novas).map(([id, ids]) =>
+      `${DEXES[id].nome}: ${colecoes[id].size} agora → ${ids.length} do backup`);
+    if (!confirm(`O backup vai substituir:\n${trocas.join("\n")}\n\nContinuar?`)) return;
+
+    for (const [id, ids] of Object.entries(novas)){
+      trocarColecao(id, new Set(ids));
+      Salvo.colecao(colecoes[id], id);
+    }
 
     if (Array.isArray(d.sorteios)){
       sorteios = d.sorteios;
@@ -1552,13 +1641,8 @@ $("#arquivo").addEventListener("change", async e=>{
       pintarHistorico();
     }
 
-    grid.querySelectorAll(".card").forEach(c=>{
-      const possuo = tenho.has(+c.dataset.id);
-      c.classList.toggle("own", possuo);
-      c.setAttribute("aria-pressed", possuo);
-    });
-    contar(); filtrar();
-    aviso(`Coleção restaurada: ${ids.length} Pokémon.`);
+    repintar();
+    aviso(`Coleção restaurada: ${Object.entries(novas).map(([id, ids]) => resumoDex(id, ids.length)).join(", ")}.`);
   }catch(err){
     aviso("Arquivo inválido. Use um JSON exportado por aqui.");
   }finally{ e.target.value = ""; }
@@ -1589,9 +1673,12 @@ $("#arquivo").addEventListener("change", async e=>{
     $("#tipo").insertAdjacentHTML("beforeend",
       tipos.map(t => `<option value="${t}">${TIPO_PT[t] ?? t}</option>`).join(""));
 
-    /* 3. coleção e histórico de sorteios salvos */
-    const salva = await Salvo.ler(Salvo.COLECAO);
-    tenho = new Set(salva ? JSON.parse(salva) : []);
+    /* 3. as duas coleções (Fichário e Em mãos) e o histórico de sorteios.
+       trocarColecao aponta "tenho" para a da aba aberta. */
+    for (const [id, { COLECAO }] of Object.entries(DEXES)){
+      const salva = await Salvo.ler(COLECAO);
+      trocarColecao(id, new Set(salva ? JSON.parse(salva) : []));
+    }
 
     const hist = await Salvo.ler(Salvo.SORTEIOS);
     sorteios = hist ? JSON.parse(hist) : [];
@@ -1623,6 +1710,88 @@ $("#arquivo").addEventListener("change", async e=>{
     status(false);
   }
 })();
+
+/* ============================================================
+   ABA CARTAS: coleção de cartas, separada da Pokédex
+   (não mexe em "tenho")
+   ============================================================ */
+const COLECAO_CARTAS = {"id":"30th","nome":"Celebração de 30 Anos","pago":500,"pagoNota":"128 cartas + fichário","precosEm":"14/12/2026","cartas":[["001","Exeggcute","Comum","https://assets.tcgdex.net/pt/me/30th/001",0.19,275.08,0.13],["002","Exeggutor de Alola","Comum","https://assets.tcgdex.net/pt/me/30th/002",0.35,6.99,0.2],["003","Volbeat","Comum","https://assets.tcgdex.net/pt/me/30th/003",0.2,6.99,0.17],["004","Illumise","Comum","https://assets.tcgdex.net/pt/me/30th/004",0.1,6.99,0.14],["005","Tropius","Comum","https://assets.tcgdex.net/pt/me/30th/005",0.14,7.0,0.15],["006","Cherubi","Comum","https://assets.tcgdex.net/pt/me/30th/006",0.14,6.99,0.15],["007","Cherrim","Comum","https://assets.tcgdex.net/pt/me/30th/007",0.2,6.99,0.18],["008","Vivillon","Comum","https://assets.tcgdex.net/pt/me/30th/008",0.19,6.99,0.16],["009","Vulpix","Comum","https://assets.tcgdex.net/pt/me/30th/009",0.1,9.9,0.23],["010","Ninetales","Comum","https://assets.tcgdex.net/pt/me/30th/010",0.45,6.99,0.21],["011","Moltres","Comum","https://assets.tcgdex.net/pt/me/30th/011",0.3,6.99,0.22],["012","Ho-Oh","Rara","https://assets.tcgdex.net/pt/me/30th/012",0.15,7.0,0.21],["013","Victini","Comum","https://assets.tcgdex.net/pt/me/30th/013",0.25,6.99,0.21],["014","Reshiram","Rara","https://assets.tcgdex.net/pt/me/30th/014",0.19,6.99,0.19],["015","Fuecoco ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/015",1.89,20.0,0.39],["016","Slowpoke","Comum","https://assets.tcgdex.net/pt/me/30th/016",0.15,6.99,0.21],["017","Lapras","Comum","https://assets.tcgdex.net/pt/me/30th/017",0.49,19.9,0.2],["018","Articuno","Comum","https://assets.tcgdex.net/pt/me/30th/018",0.69,14.9,0.21],["019","Kyogre","Rara","https://assets.tcgdex.net/pt/me/30th/019",0.21,6.99,0.21],["020","Palkia","Rara","https://assets.tcgdex.net/pt/me/30th/020",0.15,6.99,0.17],["021","Greninja ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/021",2.95,35.0,0.48],["022","Wishiwashi","Comum","https://assets.tcgdex.net/pt/me/30th/022",0.2,6.99,0.2],["023","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/023",3.16,30.0,0.44],["024","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/024",4.6,30.0,0.43],["025","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/025",2.47,30.0,0.35],["026","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/026",3.35,30.0,0.45],["027","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/027",4.4,69.89,0.46],["028","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/028",3.9,31.49,0.51],["029","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/029",3.5,44.99,0.41],["030","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/030",3.28,45.0,0.36],["031","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/031",4.27,30.0,0.41],["032","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/032",3.49,50.0,0.61],["033","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/033",2.97,30.0,0.39],["034","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/034",3.75,34.49,0.49],["035","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/035",3.5,35.09,0.48],["036","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/036",1.5,30.0,0.54],["037","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/037",3.98,30.0,0.41],["038","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/038",2.0,30.0,0.45],["039","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/039",3.3,39.9,0.49],["040","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/040",4.2,89.9,2.02],["041","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/041",1.5,31.92,0.44],["042","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/042",3.5,30.0,0.46],["043","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/043",3.19,35.09,0.47],["044","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/044",3.0,34.9,0.42],["045","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/045",2.9,30.0,0.41],["046","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/046",3.99,39.9,0.44],["047","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/047",3.99,30.0,0.45],["048","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/048",3.0,30.0,0.43],["049","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/049",1.5,30.0,0.41],["050","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/050",3.49,34.9,0.47],["051","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/051",3.84,30.0,0.48],["052","Pikachu","Pikachu Rare","https://assets.tcgdex.net/pt/me/30th/052",2.27,30.0,0.4],["053","Pikachu ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/053",4.45,49.89,0.64],["054","Pikachu ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/054",5.58,40.0,0.75],["055","Zapdos","Comum","https://assets.tcgdex.net/pt/me/30th/055",0.36,11.9,0.21],["056","Zekrom","Rara","https://assets.tcgdex.net/pt/me/30th/056",0.2,6.99,0.19],["057","Zeraora","Comum","https://assets.tcgdex.net/pt/me/30th/057",0.39,7.0,0.16],["058","Toxel","Comum","https://assets.tcgdex.net/pt/me/30th/058",0.15,8.99,0.17],["059","Toxtricity","Comum","https://assets.tcgdex.net/pt/me/30th/059",0.25,6.99,0.18],["060","Toxtricity","Comum","https://assets.tcgdex.net/pt/me/30th/060",0.23,6.99,0.2],["061","Morpeko","Comum","https://assets.tcgdex.net/pt/me/30th/061",0.2,6.99,0.19],["062","Miraidon","Rara","https://assets.tcgdex.net/pt/me/30th/062",0.2,6.99,0.19],["063","Mewtwo","Rara","https://assets.tcgdex.net/pt/me/30th/063",0.75,29.9,0.29],["064","Mewtwo ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/064",3.72,40.0,0.71],["065","Mew","Rara","https://assets.tcgdex.net/pt/me/30th/065",0.97,20.0,0.33],["066","Mew ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/066",9.99,109.9,1.03],["067","Marill","Comum","https://assets.tcgdex.net/pt/me/30th/067",0.2,9.99,0.21],["068","Azumarill","Comum","https://assets.tcgdex.net/pt/me/30th/068",0.22,5.99,0.17],["069","Espeon","Comum","https://assets.tcgdex.net/pt/me/30th/069",0.7,11.99,0.21],["070","Espeon ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/070",3.88,30.0,0.67],["071","Sylveon ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/071",3.32,40.0,0.54],["072","Unown","Comum","https://assets.tcgdex.net/pt/me/30th/072",0.15,6.99,0.18],["073","Drifloon","Comum","https://assets.tcgdex.net/pt/me/30th/073",0.2,6.99,0.19],["074","Cresselia","Comum","https://assets.tcgdex.net/pt/me/30th/074",0.25,6.99,0.14],["075","Chandelure","Comum","https://assets.tcgdex.net/pt/me/30th/075",0.29,6.99,0.22],["076","Xerneas","Rara","https://assets.tcgdex.net/pt/me/30th/076",0.1,11.0,0.2],["077","Comfey","Comum","https://assets.tcgdex.net/pt/me/30th/077",0.17,6.99,0.21],["078","Cosmog","Comum","https://assets.tcgdex.net/pt/me/30th/078",0.2,6.99,0.17],["079","Cosmoem","Comum","https://assets.tcgdex.net/pt/me/30th/079",0.3,6.99,0.16],["080","Lunala","Rara","https://assets.tcgdex.net/pt/me/30th/080",0.21,6.99,0.2],["081","Gimmighoul","Comum","https://assets.tcgdex.net/pt/me/30th/081",0.15,6.99,0.17],["082","Groudon","Rara","https://assets.tcgdex.net/pt/me/30th/082",0.19,6.99,0.19],["083","Lucario","Comum","https://assets.tcgdex.net/pt/me/30th/083",0.5,13.99,0.18],["084","Seismitoad","Comum","https://assets.tcgdex.net/pt/me/30th/084",0.18,6.99,0.18],["085","Lycanroc","Comum","https://assets.tcgdex.net/pt/me/30th/085",0.3,9.89,0.19],["086","Koraidon","Rara","https://assets.tcgdex.net/pt/me/30th/086",0.23,6.99,0.15],["087","Nidoran♀","Comum","https://assets.tcgdex.net/pt/me/30th/087",0.15,6.99,0.16],["088","Nidorina","Comum","https://assets.tcgdex.net/pt/me/30th/088",0.15,9.9,0.13],["089","Meowth de Alola","Comum","https://assets.tcgdex.net/pt/me/30th/089",0.2,6.99,0.2],["090","Gengar ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/090",6.37,58.0,0.83],["091","Umbreon","Comum","https://assets.tcgdex.net/pt/me/30th/091",2.0,49.9,0.23],["092","Umbreon ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/092",3.88,40.0,0.62],["093","Murkrow","Comum","https://assets.tcgdex.net/pt/me/30th/093",0.2,6.99,0.17],["094","Scraggy","Comum","https://assets.tcgdex.net/pt/me/30th/094",0.15,6.99,0.22],["095","Zorua","Comum","https://assets.tcgdex.net/pt/me/30th/095",0.16,6.99,0.2],["096","Zoroark","Comum","https://assets.tcgdex.net/pt/me/30th/096",0.3,6.99,0.23],["097","Deino","Comum","https://assets.tcgdex.net/pt/me/30th/097",0.2,6.99,0.2],["098","Zweilous","Comum","https://assets.tcgdex.net/pt/me/30th/098",0.24,6.99,0.16],["099","Hydreigon","Comum","https://assets.tcgdex.net/pt/me/30th/099",0.2,9.9,0.16],["100","Yveltal","Rara","https://assets.tcgdex.net/pt/me/30th/100",0.2,6.99,0.16],["101","Meowth de Galar","Comum","https://assets.tcgdex.net/pt/me/30th/101",0.29,27.0,0.2],["102","Jirachi ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/102",2.19,39.0,0.42],["103","Dialga","Rara","https://assets.tcgdex.net/pt/me/30th/103",0.25,8.9,0.15],["104","Ferrothorn","Comum","https://assets.tcgdex.net/pt/me/30th/104",0.16,6.99,0.18],["105","Solgaleo","Rara","https://assets.tcgdex.net/pt/me/30th/105",0.1,6.99,0.23],["106","Zacian","Rara","https://assets.tcgdex.net/pt/me/30th/106",0.25,11.9,0.18],["107","Zamazenta","Rara","https://assets.tcgdex.net/pt/me/30th/107",0.24,6.99,0.18],["108","Gholdengo","Comum","https://assets.tcgdex.net/pt/me/30th/108",0.3,9.9,0.18],["109","Salamence ex","Rara Dupla","https://assets.tcgdex.net/pt/me/30th/109",1.86,20.0,0.39],["110","Jangmo-o","Comum","https://assets.tcgdex.net/pt/me/30th/110",0.19,6.99,0.17],["111","Hakamo-o","Comum","https://assets.tcgdex.net/pt/me/30th/111",0.19,6.99,0.16],["112","Kommo-o","Comum","https://assets.tcgdex.net/pt/me/30th/112",0.39,6.99,0.17],["113","Meowth","Comum","https://assets.tcgdex.net/pt/me/30th/113",0.1,10.0,0.21],["114","Kangaskhan","Comum","https://assets.tcgdex.net/pt/me/30th/114",0.1,6.99,0.19],["115","Ditto","Comum","https://assets.tcgdex.net/pt/me/30th/115",0.99,13.99,0.27],["116","Eevee","Comum","https://assets.tcgdex.net/pt/me/30th/116",0.25,19.9,0.2],["117","Eevee","Comum","https://assets.tcgdex.net/pt/me/30th/117",0.97,15.0,0.26],["118","Eevee","Comum","https://assets.tcgdex.net/pt/me/30th/118",0.99,15.0,0.26],["119","Snorlax","Comum","https://assets.tcgdex.net/pt/me/30th/119",0.25,35.0,0.27],["120","Igglybuff","Comum","https://assets.tcgdex.net/pt/me/30th/120",1.0,10.0,0.23],["121","Lugia","Rara","https://assets.tcgdex.net/pt/me/30th/121",0.56,14.9,0.29],["122","Zorua de Hisui","Comum","https://assets.tcgdex.net/pt/me/30th/122",0.19,6.99,0.18],["123","Zoroark de Hisui","Comum","https://assets.tcgdex.net/pt/me/30th/123",0.2,6.99,0.2],["124","Minior","Comum","https://assets.tcgdex.net/pt/me/30th/124",0.16,7.0,0.16],["125","Maushold","Comum","https://assets.tcgdex.net/pt/me/30th/125",0.56,7.12,0.17],["126","Poké Tablet","Comum","https://assets.tcgdex.net/pt/me/30th/126",2.25,20.0,0.22],["127","Substituição","Comum","https://assets.tcgdex.net/pt/me/30th/127",0.3,10.0,0.23],["128","Ultra Bola","Comum","https://assets.tcgdex.net/pt/me/30th/128",1.99,18.89,0.2]]};
+
+const Cartas = {
+  montado: false,
+  brl: v => "R$ " + v.toFixed(2).replace(".", ","),
+
+  montar(){
+    const C = COLECAO_CARTAS;
+    $("#k-total").textContent = C.cartas.length;
+    $("#k-colecao").textContent = C.nome;
+    $("#k-pago").textContent = this.brl(C.pago) + " (" + C.pagoNota + ")";
+    $("#k-valor").textContent = this.brl(C.cartas.reduce((s, c) => s + c[4], 0));
+    $("#k-data").textContent = C.precosEm;
+    [...new Set(C.cartas.map(c => c[2]))].forEach(r => $("#k-rar").add(new Option(r, r)));
+    ["#k-busca", "#k-rar", "#k-ordem"].forEach(s => $(s).addEventListener("input", () => this.pintar()));
+    this.montado = true;
+    this.pintar();
+  },
+
+  pintar(){
+    const q = $("#k-busca").value.trim().toLowerCase(), rar = $("#k-rar").value;
+    let lista = COLECAO_CARTAS.cartas.filter(c =>
+      (c[0] + " " + c[1]).toLowerCase().includes(q) && (!rar || c[2] === rar));
+    if ($("#k-ordem").value === "v") lista = [...lista].sort((a, b) => b[4] - a[4]);
+    const total = COLECAO_CARTAS.cartas.length;
+    $("#cartas-grid").replaceChildren(...lista.map(([n, nome, rar, img, min, max, usd]) => {
+      const a = document.createElement("a");
+      a.className = "carta"; a.href = img + "/high.webp"; a.target = "_blank"; a.rel = "noopener";
+      const im = new Image(); im.loading = "lazy"; im.src = img + "/low.webp"; im.alt = nome;
+      a.append(im);
+      for (const [cls, txt] of [["c-num", n + "/" + total], ["c-nome", nome], ["c-rar", rar],
+                                ["c-preco", this.brl(min)], ["c-faixa", "Liga: " + this.brl(min) + " a " + this.brl(max)]]){
+        const s = document.createElement("span"); s.className = cls; s.textContent = txt; a.append(s);
+      }
+      return a;
+    }));
+    $("#cartas-vazio").hidden = lista.length > 0;
+  }
+};
+
+/* ============================================================
+   ABAS: Fichário e Em mãos (as duas Pokédex) e Cartas.
+   As duas Pokédex usam a mesma grade: trocar de aba só troca
+   qual lista é o "tenho" e repinta.
+   ============================================================ */
+
+const ABA_KEY = "pokedex-do-j:aba";
+
+function abaSalva(){
+  let a = null;
+  try { a = localStorage.getItem(ABA_KEY); } catch (e) {}
+  return a === "maos" || a === "cartas" ? a : "fichario";   // "dex" (versão anterior) = Fichário
+}
+
+function abrirAba(qual){
+  const cartas = qual === "cartas";
+  document.querySelectorAll(".chip[data-aba]").forEach(b =>
+    b.setAttribute("aria-selected", String(b.dataset.aba === qual)));
+  $("#dex-topo").hidden = cartas;
+  $("#dex-wrap").hidden = cartas;
+  $("#sortear").hidden = cartas;
+  $("#cartas-topo").hidden = !cartas;
+  $("#cartas-wrap").hidden = !cartas;
+
+  if (cartas){
+    if (!Cartas.montado) Cartas.montar();
+  } else if (qual !== dexAtual){
+    dexAtual = qual;
+    tenho = colecoes[qual];
+    if (pronto) repintar();   // antes disso, o iniciar() já monta a grade com a lista certa
+  }
+  try { localStorage.setItem(ABA_KEY, qual); } catch (e) {}
+}
+
+document.querySelectorAll(".chip[data-aba]").forEach(b =>
+  b.addEventListener("click", () => abrirAba(b.dataset.aba)));
+abrirAba(abaSalva());
 </script>
 </body>
 </html>
