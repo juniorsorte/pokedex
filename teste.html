@@ -824,7 +824,7 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
     <div class="e-msg" id="e-msg" hidden></div>
     <div class="e-grade" id="e-grade"></div>
     <div class="e-pe">
-      <small>Imagens: TCGdex (português) · reserva: pokemontcg.io</small>
+      <small>Imagens: TCGdex (português) · reserva: pokemontcg.io e Limitless</small>
       <button class="ghost" id="e-sem">Sem carta específica</button>
     </div>
   </div>
@@ -1835,8 +1835,9 @@ $("#arquivo").addEventListener("change", async e=>{
    ------------------------------------------------------------
    Ao marcar um Pokémon você escolhe qual carta dele tem.
    A imagem vem da TCGdex em português; se o servidor dela
-   falhar, tenta a mesma carta em inglês (pokemontcg.io); se
-   nada abrir, fica a arte oficial dentro da moldura do tipo.
+   falhar, tenta a mesma carta em inglês (pokemontcg.io e depois
+   Limitless); se nada abrir, fica a arte oficial dentro da
+   moldura do tipo.
    As escolhas ficam neste aparelho: a nuvem só guarda os
    números marcados.
    ============================================================ */
@@ -1849,6 +1850,13 @@ const TCG_API      = "https://api.tcgdex.net/v2/pt";
    Montada uma vez a partir dos dados públicos dos dois projetos
    e conferida imagem a imagem; coleção nova sem par fica só em português. */
 const TCG_EN = {"30th":"me55","30th-c":"me55c","base1":"base1","base2":"base2","base3":"base3","bw1":"bw1","bw10":"bw10","bw11":"bw11","bw2":"bw2","bw3":"bw3","bw4":"bw4","bw5":"bw5","bw6":"bw6","bw7":"bw7","bw8":"bw8","bw9":"bw9","cel25":"cel25","cel25cc":"cel25c","col1":"col1","dc1":"dc1","det1":"det1","dp1":"dp1","dp2":"dp2","dp3":"dp3","dv1":"dv1","ex1":"ex1","ex10":"ex10","ex7":"ex7","ex8":"ex8","ex9":"ex9","g1":"g1","hgss1":"hgss1","hgss2":"hgss2","hgss3":"hgss3","hgss4":"hgss4","me01":"me1","me02":"me2","me02.5":"me2pt5","me03":"me3","me04":"me4","me05":"me5","me06":"me6","sm1":"sm1","sm10":"sm10","sm11":"sm11","sm115":"sm115","sm12":"sm12","sm2":"sm2","sm3":"sm3","sm3.5":"sm35","sm4":"sm4","sm5":"sm5","sm6":"sm6","sm7":"sm7","sm7.5":"sm75","sm8":"sm8","sm9":"sm9","sma":"sma","smp":"smp","sv01":"sv1","sv02":"sv2","sv03":"sv3","sv03.5":"sv3pt5","sv04":"sv4","sv04.5":"sv4pt5","sv05":"sv5","sv06":"sv6","sv06.5":"sv6pt5","sv07":"sv7","sv08":"sv8","sv08.5":"sv8pt5","sv09":"sv9","sv10":"sv10","sv10.5b":"zsv10pt5","sv10.5w":"rsv10pt5","sve":"sve","svp":"svp","swsh1":"swsh1","swsh10":"swsh10","swsh10.5":"pgo","swsh10tg":"swsh10tg","swsh11":"swsh11","swsh11tg":"swsh11tg","swsh12":"swsh12","swsh12.5":"swsh12pt5","swsh12.5gg":"swsh12pt5gg","swsh12tg":"swsh12tg","swsh2":"swsh2","swsh3":"swsh3","swsh3.5":"swsh35","swsh4":"swsh4","swsh4.5":"swsh45","swsh4.5sv":"swsh45sv","swsh5":"swsh5","swsh6":"swsh6","swsh7":"swsh7","swsh8":"swsh8","swsh9":"swsh9","swsh9tg":"swsh9tg","swshp":"swshp","xy0":"xy0","xy1":"xy1","xy10":"xy10","xy11":"xy11","xy12":"xy12","xy2":"xy2","xy3":"xy3","xy4":"xy4","xy5":"xy5","xy6":"xy6","xy7":"xy7","xy8":"xy8","xy9":"xy9"};
+
+/* coleção na TCGdex → sigla impressa na carta (o "PBL" de "PBL EN 002/084").
+   A Limitless TCG guarda as imagens em inglês por essa sigla e tem as coleções
+   novas antes de todo mundo. Só entram as siglas conferidas com imagem; a
+   Coleção Clássica de 30 Anos fica de fora porque divide a sigla 30C com a
+   Celebração de 30 Anos e os números se misturariam. */
+const TCG_SIGLA = {"30th":"30C","bw1":"BLW","bw10":"PLB","bw11":"LTR","bw3":"NVI","bw4":"NXD","bw5":"DEX","bw6":"DRX","bw7":"BCR","bw8":"PLS","bw9":"PLF","cel25":"CEL","dc1":"DCR","det1":"DET","dp1":"DP","dv1":"DRV","g1":"GEN","hgss1":"HS","hgss2":"UL","me01":"MEG","me02":"PFL","me02.5":"ASC","me03":"POR","me04":"CRI","me05":"PBL","me06":"DLR","mee":"MEE","mep":"MEP","sm1":"SUM","sm10":"UNB","sm11":"UNM","sm115":"HIF","sm12":"CEC","sm2":"GRI","sm3":"BUS","sm3.5":"SLG","sm4":"CIN","sm5":"UPR","sm6":"FLI","sm7":"CES","sm7.5":"DRM","sm8":"LOT","sm9":"TEU","smp":"SMP","sv01":"SVI","sv02":"PAL","sv03":"OBF","sv03.5":"MEW","sv04":"PAR","sv04.5":"PAF","sv05":"TEF","sv06":"TWM","sv06.5":"SFA","sv07":"SCR","sv08":"SSP","sv08.5":"PRE","sv09":"JTG","sv10":"DRI","sv10.5b":"BLK","sv10.5w":"WHT","sve":"SVE","svp":"SVP","swsh1":"SSH","swsh10":"ASR","swsh10.5":"PGO","swsh11":"LOR","swsh12":"SIT","swsh12.5":"CRZ","swsh2":"RCL","swsh3":"DAA","swsh3.5":"CPA","swsh4":"VIV","swsh4.5":"SHF","swsh5":"BST","swsh6":"CRE","swsh7":"EVS","swsh8":"FST","swsh9":"BRS","xy0":"KSS","xy1":"XY","xy10":"FCO","xy11":"STS","xy12":"EVO","xy2":"FLF","xy3":"FFI","xy4":"PHF","xy5":"PRC","xy6":"ROS","xy7":"AOR","xy8":"BKT","xy9":"BKP"};
 
 /* { fichario:{ 25:{id:"sv03.5-025", img:"https://assets.tcgdex.net/pt/sv/sv03.5/025"} }, maos:{…} } */
 let escolhas = { fichario:{}, maos:{} };
@@ -1878,11 +1886,15 @@ const ehPocket   = set => /^(?:[AB]\d|P-A$)/.test(set);   // TCG Pocket: só exi
 function urlsDaCarta(ref, grande){
   const urls = [];
   if (ref.img) urls.push(`${ref.img}/${grande ? "high" : "low"}.webp`);
-  const en = TCG_EN[setDaCarta(ref.id)];
+  const set = setDaCarta(ref.id), n = numDaCarta(ref.id);
+  const en = TCG_EN[set];
   if (en){
-    const n = numDaCarta(ref.id);
     const num = /^\d+$/.test(n) ? String(+n) : n;      // "004" → "4"; "TG01" fica igual
     urls.push(`https://images.pokemontcg.io/${en}/${num}${grande ? "_hires" : ""}.png`);
+  }
+  const sigla = TCG_SIGLA[set];
+  if (sigla && /^\d+$/.test(n)){                        // "2" ou "002" → "PBL_002"
+    urls.push(`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${sigla}/${sigla}_${n.padStart(3, "0")}_R_EN_${grande ? "LG" : "SM"}.png`);
   }
   return urls;
 }
