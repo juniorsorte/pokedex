@@ -1490,9 +1490,12 @@ $("#tipo").addEventListener("change",    e=>{ filtro.tipo    = e.target.value; f
 /* ------------------------------------------------------------
    LOJAS — para adicionar outra, basta copiar uma linha.
    {nome} é trocado pelo nome do Pokémon já codificado.
+   Com "carta", a loja abre a carta exata quando ela é conhecida:
+   {carta} = "Pikachu-VMAX (44/185)", {sigla} = "VIV", {num} = "44".
    ------------------------------------------------------------ */
 const LOJAS = [
-  { nome:"Liga Pokémon", url:"https://www.ligapokemon.com.br/?view=cards/search&card={nome}" }
+  { nome:"Liga Pokémon", url:"https://www.ligapokemon.com.br/?view=cards/search&card={nome}",
+    carta:"https://www.ligapokemon.com.br/?view=cards/card&card={carta}&ed={sigla}&num={num}" }
 ];
 
 /* as lojas indexam pelo nome em inglês simples: tira acento e símbolo */
@@ -1501,6 +1504,31 @@ const nomeParaBusca = nome => nome
   .replace(/[♀♂]/g, "")                                // Nidoran ♀ → Nidoran
   .replace(/[.:']/g, "")                               // Mr. Mime → Mr Mime
   .trim();
+
+/* a Liga escreve a carta em inglês, com hífen antes de V, VMAX, VSTAR, GX e EX
+   ("Pikachu-VMAX"); o "ex" minúsculo das cartas novas fica com espaço ("Pikachu ex").
+   Se o nome não bater, a Liga cai numa busca que já filtra pela sigla e pelo
+   número, então ainda aparece só aquela carta. */
+const nomeNaLiga = n => n.replace(/ (V|VMAX|VSTAR|GX|EX)$/, "-$1");
+
+/* os links das lojas: a carta exata quando dá, senão a busca pelo nome do Pokémon.
+   en = { nome, total } da carta em inglês, quando já chegou */
+function linksDasLojas(nome, ref = null, en = null){
+  const busca = encodeURIComponent(nomeParaBusca(nome));
+  const set   = ref ? setDaCarta(ref.id) : null;
+  const num   = ref ? numDaCarta(ref.id) : "";
+  const sigla = set ? TCG_SIGLA[set] : null;
+  const total = en?.total ?? Escolha.sets?.[set]?.total;
+  /* o total com os mesmos zeros do número, como sai impresso: "002/084";
+     promoção ("SM108") fica com o total sem mexer */
+  const carta = nomeNaLiga(en?.nome ?? nomeParaBusca(nome)) +
+    (total ? ` (${num}/${String(total).padStart(/^\d+$/.test(num) ? num.length : 0, "0")})` : "");
+  return LOJAS.map(l => l.carta && sigla
+    ? `<a href="${l.carta.replace("{carta}", encodeURIComponent(carta)).replace("{sigla}", sigla)
+        .replace("{num}", encodeURIComponent(num))}" target="_blank" rel="noopener noreferrer">Ver esta carta na ${l.nome}</a>`
+    : `<a href="${l.url.replace("{nome}", busca)}" target="_blank" rel="noopener noreferrer">Procurar na ${l.nome}</a>`
+  ).join("");
+}
 
 let sorteios = [];          // [[id, "2026-08-11"], ...] mais recente primeiro
 let rodando  = false;
@@ -1545,10 +1573,7 @@ function mostrarNoPalco([id, nome, tipos], final){
     $("#s-tags").innerHTML = tipos.map(t =>
       `<i class="tag" style="--t:${CORES[t]}">${TIPO_PT[t]}</i>`).join("");
 
-    const busca = encodeURIComponent(nomeParaBusca(nome));
-    $("#lojas").innerHTML = LOJAS.map(l =>
-      `<a href="${l.url.replace("{nome}", busca)}" target="_blank" rel="noopener noreferrer">Procurar na ${l.nome}</a>`
-    ).join("");
+    $("#lojas").innerHTML = linksDasLojas(nome);
   }
 }
 
@@ -1733,10 +1758,7 @@ function abrirFicha(id){
     linhaEfeito("Imune a", d.zero.map(t => selo(t, "×0", "nula"))) +
     linhaEfeito("Ataca bem", a.map(t => selo(t, "×2")));
 
-  const busca = encodeURIComponent(nomeParaBusca(nome));
-  $("#f-lojas").innerHTML = LOJAS.map(l =>
-    `<a href="${l.url.replace("{nome}", busca)}" target="_blank" rel="noopener noreferrer">Procurar na ${l.nome}</a>`
-  ).join("");
+  $("#f-lojas").innerHTML = linksDasLojas(nome);
 
   pintarBotaoFicha();
   $("#ficha").hidden = false;
@@ -2032,6 +2054,18 @@ function urlsDaCarta(ref, grande){
   return urls;
 }
 
+/* nome em inglês e total da coleção, para o link da carta exata na Liga
+   (fica guardado enquanto a página estiver aberta; falha não fica) */
+const cartasEn = new Map();
+function cartaEn(id){
+  if (!cartasEn.has(id)) cartasEn.set(id,
+    fetch(`https://api.tcgdex.net/v2/en/cards/${encodeURIComponent(id)}`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => d ? { nome:d.name, total:d.set?.cardCount?.official ?? null } : null)
+      .catch(() => { cartasEn.delete(id); return null; }));
+  return cartasEn.get(id);
+}
+
 /* o pokemontcg.io responde carta que não existe com o VERSO da carta
    (status 404, mas é uma imagem válida e o navegador mostra).
    O verso tem sempre 640×892; nenhuma carta de verdade tem esse tamanho. */
@@ -2286,6 +2320,7 @@ $("#escolha").addEventListener("click", e => { if (e.target.id === "escolha") Es
 const Visor = {
   id:null,
   desejo:null,   // a carta da lista de desejos aberta (null = a carta da coleção)
+  vez:0,         // ignora o nome em inglês que chegar depois de abrir outra carta
 
   /* uma carta da lista de desejos: mesma janela, outros botões */
   abrirDesejo(d){
@@ -2332,10 +2367,13 @@ const Visor = {
     $("#v-tags").innerHTML = tipos.map(t =>
       `<i class="tag" style="--t:${CORES[t]}">${TIPO_PT[t]}</i>`).join("");
 
-    const busca = encodeURIComponent(nomeParaBusca(nome));
-    $("#v-lojas").innerHTML = LOJAS.map(l =>
-      `<a href="${l.url.replace("{nome}", busca)}" target="_blank" rel="noopener noreferrer">Procurar na ${l.nome}</a>`
-    ).join("");
+    /* o link já sai com a carta; quando o nome em inglês chega, fica exato */
+    const vez = ++this.vez;
+    $("#v-lojas").innerHTML = linksDasLojas(nome, ref);
+    if (ref && TCG_SIGLA[setDaCarta(ref.id)])
+      Promise.all([Escolha.colecoes().catch(() => null), cartaEn(ref.id)]).then(([, en]) => {
+        if (this.vez === vez) $("#v-lojas").innerHTML = linksDasLojas(nome, ref, en);
+      });
 
     $("#visor").hidden = false;
   },
