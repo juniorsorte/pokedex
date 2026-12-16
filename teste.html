@@ -484,6 +484,15 @@ body.sem-geracao .s-ger{display:none}
 .carta .c-faixa{font:500 11px "IBM Plex Mono",monospace;color:var(--muted)}
 .cartas-vazio{padding:40px 0;text-align:center;color:var(--muted)}
 
+/* aba Desejos: as mesmas cartas da aba Cartas, mas cada uma é um botão */
+.d-form{display:flex;gap:8px;flex:1 1 320px}
+.d-form .search{flex:1 1 auto}
+.d-form .primario{padding:10px 16px;font-size:13px}
+button.carta{font:inherit;text-align:left;cursor:pointer;width:100%}
+.carta.sem-imagem img{object-fit:contain;padding:14%;background:var(--surface-2)}
+.carta .c-situacao{font-size:11px;color:var(--muted)}
+.carta .c-situacao.ja{color:var(--amarelo)}
+
 /* ============================================================
    TESTE — cada Pokémon vira uma carta
    falta    = bolso vazio de fichário, com a sombra
@@ -583,7 +592,23 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
   color:var(--muted);cursor:pointer;text-align:left;
   font:500 10.5px/1.3 "IBM Plex Mono",monospace;
 }
-.opcao[hidden]{display:none}
+.opcao[hidden],.opcao-item[hidden]{display:none}
+.opcao-item{position:relative}
+.opcao-item .opcao{width:100%}
+
+/* coração no canto da carta: põe ou tira da lista de desejos */
+.coracao{
+  position:absolute;top:5px;right:5px;z-index:2;width:30px;height:30px;padding:0;
+  display:grid;place-items:center;border-radius:50%;cursor:pointer;
+  background:rgba(11,14,20,.72);border:1px solid rgba(255,255,255,.18);
+  transition:transform .15s,background .15s;
+}
+.coracao svg{width:17px;height:17px}
+.coracao path{fill:none;stroke:#fff;stroke-width:2;stroke-linejoin:round}
+.coracao:hover{transform:scale(1.1)}
+.coracao[aria-pressed="true"]{background:#fff;border-color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.coracao[aria-pressed="true"] path{fill:#ff3b5c;stroke:#ff3b5c}
+.coracao:focus-visible{outline:2px solid #6EA8FF;outline-offset:2px}
 .opcao .capa{
   position:relative;display:block;width:100%;aspect-ratio:63/88;border-radius:6px;overflow:hidden;
   background:var(--surface-2);box-shadow:0 0 0 1px var(--line);transition:transform .18s,box-shadow .18s;
@@ -682,6 +707,24 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
       <button class="chip" role="tab" id="aba-fichario" data-aba="fichario" aria-selected="true">Fichário</button>
       <button class="chip" role="tab" id="aba-maos" data-aba="maos" aria-selected="false">Em mãos</button>
       <button class="chip" role="tab" id="aba-cartas" data-aba="cartas" aria-selected="false">Cartas</button>
+      <button class="chip" role="tab" id="aba-desejos" data-aba="desejos" aria-selected="false">Desejos</button>
+    </div>
+
+    <div id="desejos-topo" hidden>
+      <div class="count"><b id="d-total">0</b><span id="d-rotulo">cartas na lista de desejos</span></div>
+      <div class="hint">
+        <span>Faltam na Pokédex <i id="d-faltam">0</i></span>
+        <span>Sincroniza com o mesmo código da coleção</span>
+      </div>
+      <div class="controls">
+        <form class="d-form" id="d-form">
+          <input type="search" id="d-busca" class="search" list="d-pokemon" placeholder="Nome ou número do Pokémon"
+                 aria-label="Pokémon que você quer" autocomplete="off" enterkeyhint="search" disabled>
+          <button class="primario" type="submit" id="d-ver" disabled>Ver cartas</button>
+        </form>
+        <datalist id="d-pokemon"></datalist>
+        <button class="ghost btn-codigo" id="d-codigo" disabled>Código da carta</button>
+      </div>
     </div>
 
     <div id="cartas-topo" hidden>
@@ -735,6 +778,13 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
 <div class="wrap" id="cartas-wrap" hidden>
   <main class="grid cartas-grid" id="cartas-grid"></main>
   <div class="cartas-vazio" id="cartas-vazio" hidden>Nenhuma carta encontrada.</div>
+</div>
+
+<div class="wrap" id="desejos-wrap" hidden>
+  <main class="grid cartas-grid" id="desejos-grid"></main>
+  <div class="cartas-vazio" id="desejos-vazio" hidden>
+    Sua lista de desejos está vazia.<br>Busque um Pokémon acima e toque nas cartas que você quer, ou use o código impresso na carta.
+  </div>
 </div>
 
 <div class="wrap" id="dex-wrap">
@@ -865,6 +915,7 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
       <div class="s-ger"  id="c-info"></div>
       <div class="acoes">
         <button class="primario" id="c-add">Adicionar</button>
+        <button class="ghost" id="c-desejo">Lista de desejos</button>
       </div>
     </div>
   </div>
@@ -1026,6 +1077,7 @@ function trocarColecao(id, set){
 
 const Nuvem = {
   URL:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_sincronizar",
+  URL_DESEJOS:"https://difdcsjjqwrpsscrzltf.supabase.co/rest/v1/rpc/pokedex_desejos",
   CHAVE:"sb_publishable_csevEN_U9LZ7okLJrnhz9g_04ZMNGYh",   // pública por natureza
   CODIGO:"pokedex.sync.codigo.v1",
   /* como a nuvem estava na última sincronização: DEXES[id].BASE, um por Pokédex */
@@ -1033,8 +1085,8 @@ const Nuvem = {
 
   mostrar(texto){ $("#sync-sub").textContent = texto; },
 
-  async chamar(corpo){
-    const r = await fetch(this.URL, {
+  async chamar(corpo, url = this.URL){
+    const r = await fetch(url, {
       method:"POST",
       headers:{ apikey:this.CHAVE, "Content-Type":"application/json" },
       body:JSON.stringify(corpo)
@@ -1057,6 +1109,7 @@ const Nuvem = {
       for (const id of Object.keys(DEXES)){
         if (!await this._rodarDex(id, codigo)) return;
       }
+      if (!await this._rodarDesejos(codigo)) return;
       this.mostrar("Ligado · em dia");
     }catch(e){
       this.mostrar("Sem conexão · tento de novo depois");
@@ -1091,6 +1144,37 @@ const Nuvem = {
     return true;
   },
 
+  /* a lista de desejos vai numa tabela própria (cartas, não números),
+     com a mesma ideia: só manda o que mudou desde a última vez */
+  async _rodarDesejos(codigo){
+    const base    = new Set(JSON.parse(await Salvo.ler(Desejos.BASE) || "[]"));
+    const enviado = new Map(desejos);
+    const resp = await this.chamar({
+      codigo,
+      adicionar:[...enviado].filter(([k]) => !base.has(k)).map(([, d]) => d),
+      remover:  [...base].filter(k => !enviado.has(k))
+    }, this.URL_DESEJOS);
+    if (await Salvo.ler(this.CODIGO) !== codigo) return false;
+    if (!resp.encontrado) return true;   // código sem coleção na nuvem: nada a juntar
+
+    const nuvem = resp.desejos || {};
+    const novo = new Map();
+    for (const d of Object.values(nuvem)){
+      const limpo = Desejos.limpar(d);
+      if (limpo) novo.set(chaveDesejo(limpo), limpo);
+    }
+    /* o que mudou enquanto a resposta vinha continua valendo */
+    desejos.forEach((d, k) => { if (!enviado.has(k)) novo.set(k, d); });
+    enviado.forEach((d, k) => { if (!desejos.has(k)) novo.delete(k); });
+
+    const mudou = novo.size !== desejos.size || [...novo.keys()].some(k => !desejos.has(k));
+    desejos = novo;
+    await Salvo.gravar(Desejos.BASE, JSON.stringify(Object.keys(nuvem)));
+    await Salvo.gravar(Desejos.LISTA, JSON.stringify([...novo.values()]));
+    if (mudou) Desejos.pintar();
+    return true;
+  },
+
   gerar(){
     const letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // 32: sem viés com bytes
     return [...crypto.getRandomValues(new Uint8Array(24))].map(b => letras[b % 32]).join("");
@@ -1116,10 +1200,11 @@ const Nuvem = {
     }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
 
     for (const { BASE } of Object.values(DEXES)) await Salvo.gravar(BASE, "[]");
+    await Salvo.gravar(Desejos.BASE, "[]");
     await Salvo.gravar(this.CODIGO, codigo);
     await this.sincronizar();
     if (novo) prompt("Sincronização ligada. Copie este código e cole no outro aparelho:", this.bonito(codigo));
-    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos.`);
+    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos, ${desejos.size} nos desejos.`);
   }
 };
 
@@ -1820,7 +1905,8 @@ const resumoDex = (id, n) => id === "maos" ? `${n} em mãos` : `${n} no Fichári
 $("#exportar").addEventListener("click", ()=>{
   const backup = { app:"pokedex-do-j", versao:3, exportadoEm:new Date().toISOString(),
                    total:colecoes.fichario.size, tenho:emOrdem(colecoes.fichario),
-                   maos:emOrdem(colecoes.maos), sorteios, cartas:escolhas };
+                   maos:emOrdem(colecoes.maos), sorteios, cartas:escolhas,
+                   desejos:[...desejos.values()] };
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
   const a = document.createElement("a");
   a.href = url;
@@ -1847,7 +1933,16 @@ $("#arquivo").addEventListener("change", async e=>{
 
     const trocas = Object.entries(novas).map(([id, ids]) =>
       `${DEXES[id].nome}: ${colecoes[id].size} agora → ${ids.length} do backup`);
+    /* a lista de desejos só vem em backups feitos depois que ela existe */
+    const novosDesejos = Array.isArray(d.desejos) ? d.desejos.map(Desejos.limpar).filter(Boolean) : null;
+    if (novosDesejos) trocas.push(`Desejos: ${desejos.size} agora → ${novosDesejos.length} do backup`);
     if (!confirm(`O backup vai substituir:\n${trocas.join("\n")}\n\nContinuar?`)) return;
+
+    if (novosDesejos){
+      desejos = new Map(novosDesejos.map(x => [chaveDesejo(x), x]));
+      Desejos.salvar();
+      Desejos.pintar();
+    }
 
     for (const [id, ids] of Object.entries(novas)){
       trocarColecao(id, new Set(ids));
@@ -2031,8 +2126,11 @@ function soltar(alvo){
 
 /* ---------- ESCOLHER A CARTA ---------- */
 
+const CORACAO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.3-4.4-9.3-8.9C1.2 8.3 3.3 4.6 6.9 4.6c2 0 3.5 1 5.1 2.9 1.6-1.9 3.1-2.9 5.1-2.9 3.6 0 5.7 3.7 4.2 7-2 4.5-9.3 8.9-9.3 8.9z"/></svg>';
+
 const Escolha = {
   id:null,
+  modo:"colecao",
   cache:new Map(),   // número do Pokémon → cartas dele (vale enquanto a página estiver aberta)
   sets:null,         // coleção → { nome, ordem, total }
 
@@ -2070,12 +2168,18 @@ const Escolha = {
     return `${s?.nome ?? set} · ${num}${total}${ref.lang === "en" ? " · EN" : ""}`;
   },
 
-  async abrir(id){
+  /* modo "colecao": qual carta você tem (marca na Pokédex aberta).
+     modo "desejo": quais cartas você quer (cada toque põe ou tira da lista). */
+  async abrir(id, modo = "colecao"){
     const p = POKEMON.find(x => x[0] === id);
     if (!p) return;
     this.id = id;
-    $("#e-titulo").textContent = `Qual carta de ${p[1]} você tem?`;
-    $("#e-sub").textContent = `Pokédex ${DEXES[dexAtual].nome} · ${pad(id)}`;
+    this.modo = modo;
+    const desejo = modo === "desejo";
+    $("#e-titulo").textContent = desejo ? `Qual carta de ${p[1]} você quer?` : `Qual carta de ${p[1]} você tem?`;
+    $("#e-sub").textContent = desejo ? `Lista de desejos · ${pad(id)} · toque para pôr ou tirar`
+                                     : `Pokédex ${DEXES[dexAtual].nome} · ${pad(id)}`;
+    $("#e-sem").textContent = desejo ? "Pronto" : "Sem carta específica";
     $("#e-busca").value = "";
     $("#e-grade").replaceChildren();
     const msg = $("#e-msg");
@@ -2086,8 +2190,9 @@ const Escolha = {
     try{
       [, lista] = await Promise.all([this.colecoes().catch(() => null), this.cartasDe(id)]);
     }catch(e){
-      if (this.id === id) msg.textContent =
-        "Não consegui buscar as cartas agora. O Pokémon já ficou marcado: toque nele depois para escolher a carta.";
+      if (this.id === id) msg.textContent = desejo
+        ? "Não consegui buscar as cartas agora. Confira a internet e tente de novo."
+        : "Não consegui buscar as cartas agora. O Pokémon já ficou marcado: toque nele depois para escolher a carta.";
       return;
     }
     if (this.id !== id) return;   // fechou ou abriu outro enquanto buscava
@@ -2098,9 +2203,12 @@ const Escolha = {
 
     const atual = escolhas[dexAtual][id]?.id;
     $("#e-grade").replaceChildren(...lista.map(c => {
+      const ref = { id:c.id, img:c.img, lang:"pt", dex:id };
+      const item = document.createElement("div");
+      item.className = "opcao-item";
       const b = document.createElement("button");
       b.className = "opcao";
-      b.setAttribute("aria-pressed", c.id === atual);
+      b.setAttribute("aria-pressed", desejo ? Desejos.tem(ref) : c.id === atual);
       const capa = document.createElement("span");
       capa.className = "capa";
       const img = new Image();
@@ -2108,14 +2216,33 @@ const Escolha = {
       capa.append(img);
       const rotulo = document.createElement("span");
       rotulo.textContent = this.rotulo(c);
-      b.dataset.busca = rotulo.textContent.toLowerCase();
+      item.dataset.busca = rotulo.textContent.toLowerCase();
       b.append(capa, rotulo);
       carregarImagem(img, urlsDaCarta(c, false), () => b.classList.add("sem-imagem"));
-      b.addEventListener("click", () => this.escolher(c));
-      return b;
+
+      /* o coração manda a carta para a lista de desejos (ou tira de lá) */
+      const coracao = document.createElement("button");
+      coracao.className = "coracao";
+      coracao.innerHTML = CORACAO;
+      const pintar = () => {
+        const quero = Desejos.tem(ref);
+        coracao.setAttribute("aria-pressed", quero);
+        coracao.setAttribute("aria-label", quero ? "Tirar da lista de desejos" : "Pôr na lista de desejos");
+        if (desejo) b.setAttribute("aria-pressed", quero);
+      };
+      pintar();
+      coracao.addEventListener("click", () => { this.alternarDesejo(ref); pintar(); });
+      b.addEventListener("click", () => {
+        if (desejo){ this.alternarDesejo(ref); pintar(); }
+        else this.escolher(c);
+      });
+
+      item.append(b, coracao);
+      return item;
     }));
     msg.hidden = lista.length > 0;
-    if (!lista.length) msg.textContent = "Não achei cartas deste Pokémon. Ele fica com a arte oficial.";
+    if (!lista.length) msg.textContent = desejo ? "Não achei cartas deste Pokémon."
+                                                : "Não achei cartas deste Pokémon. Ele fica com a arte oficial.";
   },
 
   escolher(c){
@@ -2125,8 +2252,15 @@ const Escolha = {
     this.fechar();
     const card = cardDe(id);
     if (card){ pintarCard(card); virar(card); }
-    if (Visor.id === id) Visor.abrir(id);
-    aviso("Carta escolhida.");
+    if (Visor.id === id && !Visor.desejo) Visor.abrir(id);
+    aviso(Desejos.realizado({ id:c.id, lang:"pt" }) ? "Carta escolhida. Saiu da lista de desejos." : "Carta escolhida.");
+  },
+
+  /* a janela fica aberta: dá para querer mais de uma versão */
+  alternarDesejo(ref){
+    const tinha = Desejos.tem(ref);
+    if (tinha) Desejos.tirar(ref); else Desejos.adicionar(ref);
+    aviso(tinha ? "Tirada da lista de desejos." : "♥ Na lista de desejos.");
   },
 
   semCarta(){
@@ -2136,7 +2270,7 @@ const Escolha = {
     this.fechar();
     const card = cardDe(id);
     if (card) pintarCard(card);
-    if (Visor.id === id) Visor.abrir(id);
+    if (Visor.id === id && !Visor.desejo) Visor.abrir(id);
   },
 
   fechar(){ $("#escolha").hidden = true; this.id = null; }
@@ -2144,9 +2278,9 @@ const Escolha = {
 
 $("#e-busca").addEventListener("input", e=>{
   const q = e.target.value.trim().toLowerCase();
-  $("#e-grade").querySelectorAll(".opcao").forEach(b => b.hidden = !b.dataset.busca.includes(q));
+  $("#e-grade").querySelectorAll(".opcao-item").forEach(b => b.hidden = !b.dataset.busca.includes(q));
 });
-$("#e-sem").addEventListener("click", () => Escolha.semCarta());
+$("#e-sem").addEventListener("click", () => Escolha.modo === "desejo" ? Escolha.fechar() : Escolha.semCarta());
 $("#e-fechar").addEventListener("click", () => Escolha.fechar());
 $("#escolha").addEventListener("click", e => { if (e.target.id === "escolha") Escolha.fechar(); });
 
@@ -2154,13 +2288,31 @@ $("#escolha").addEventListener("click", e => { if (e.target.id === "escolha") Es
 
 const Visor = {
   id:null,
+  desejo:null,   // a carta da lista de desejos aberta (null = a carta da coleção)
+
+  /* uma carta da lista de desejos: mesma janela, outros botões */
+  abrirDesejo(d){
+    const p = POKEMON.find(x => x[0] === d.dex);
+    if (!p) return;
+    this.mostrar(p, d, Escolha.rotulo(d));
+    this.desejo = d;
+    $("#v-trocar").textContent = `Consegui! (${DEXES[dexAtual].nome})`;
+    $("#v-tirar").textContent  = "Tirar da lista";
+  },
 
   abrir(id){
     const p = POKEMON.find(x => x[0] === id);
     if (!p) return;
-    const [, nome, tipos] = p;
-    this.id = id;
     const ref = escolhaDe(id);
+    this.mostrar(p, ref, ref ? Escolha.rotulo(ref) : `Sem carta escolhida · ${DEXES[dexAtual].nome}`);
+    this.desejo = null;
+    $("#v-trocar").textContent = ref ? "Trocar carta" : "Escolher carta";
+    $("#v-tirar").textContent  = "Tirar da coleção";
+  },
+
+  mostrar(p, ref, info){
+    const [id, nome, tipos] = p;
+    this.id = id;
 
     const box = $("#v-carta");
     box.style.setProperty("--c", CORES[tipos[0]]);
@@ -2176,13 +2328,12 @@ const Visor = {
 
     $("#v-num").textContent  = pad(id);
     $("#v-nome").textContent = nome;
-    $("#v-info").textContent = ref ? Escolha.rotulo(ref) : `Sem carta escolhida · ${DEXES[dexAtual].nome}`;
+    $("#v-info").textContent = info;
     if (ref) Escolha.colecoes()
       .then(() => { if (this.id === id) $("#v-info").textContent = Escolha.rotulo(ref); })
       .catch(() => {});
     $("#v-tags").innerHTML = tipos.map(t =>
       `<i class="tag" style="--t:${CORES[t]}">${TIPO_PT[t]}</i>`).join("");
-    $("#v-trocar").textContent = ref ? "Trocar carta" : "Escolher carta";
 
     const busca = encodeURIComponent(nomeParaBusca(nome));
     $("#v-lojas").innerHTML = LOJAS.map(l =>
@@ -2192,13 +2343,20 @@ const Visor = {
     $("#visor").hidden = false;
   },
 
-  fechar(){ $("#visor").hidden = true; this.id = null; }
+  fechar(){ $("#visor").hidden = true; this.id = null; this.desejo = null; }
 };
 
 $("#v-fechar").addEventListener("click", () => Visor.fechar());
 $("#visor").addEventListener("click", e => { if (e.target.id === "visor") Visor.fechar(); });
-$("#v-trocar").addEventListener("click", () => Escolha.abrir(Visor.id));
+$("#v-trocar").addEventListener("click", () =>
+  Visor.desejo ? Desejos.consegui(Visor.desejo) : Escolha.abrir(Visor.id));
 $("#v-tirar").addEventListener("click", ()=>{
+  if (Visor.desejo){
+    Desejos.tirar(Visor.desejo);
+    Visor.fechar();
+    aviso("Tirada da lista de desejos.");
+    return;
+  }
   desmarcar(Visor.id);
   Visor.fechar();
   aviso("Tirado da coleção.");
@@ -2247,6 +2405,7 @@ const Codigo = {
   colecoes:new Map(),   // "pt:me05" → cartas da coleção (vale enquanto a página estiver aberta)
   ref:null,             // a carta achada: { id, img, lang, dex }
   vez:0,                // ignora a resposta de uma busca antiga
+  modo:"dex",
 
   async cartasDaColecao(lang, set){
     const k = lang + ":" + set;
@@ -2287,12 +2446,17 @@ const Codigo = {
     m.textContent = texto; m.hidden = !texto;
   },
 
-  abrir(){
-    $("#c-sub").textContent = `Pokédex ${DEXES[dexAtual].nome}`;
+  /* modo "dex": adiciona na Pokédex aberta (e dá para pôr nos desejos).
+     modo "desejo": aberto pela aba Desejos, o botão principal põe na lista. */
+  abrir(modo = "dex"){
+    this.modo = modo;
+    $("#c-sub").textContent = modo === "desejo" ? "Lista de desejos" : `Pokédex ${DEXES[dexAtual].nome}`;
     $("#c-input").value = "";
     this.vez++; this.ref = null;
     $("#c-res").hidden = true;
-    this.mensagem(DICA_CODIGO);
+    this.mensagem(modo === "desejo"
+      ? DICA_CODIGO.replace("Toque no Pokémon", "Busque o Pokémon")
+      : DICA_CODIGO);
     $("#codigo").hidden = false;
     $("#c-input").focus();
   },
@@ -2349,6 +2513,15 @@ const Codigo = {
 
   pintarBotao(){
     const ref = this.ref, b = $("#c-add"), dex = DEXES[dexAtual].nome;
+    const quero = Desejos.tem(ref), d = $("#c-desejo");
+    d.hidden = this.modo === "desejo";
+    d.disabled = quero;
+    d.textContent = quero ? "Já está nos desejos" : "Quero esta (desejos)";
+    if (this.modo === "desejo"){
+      b.disabled = quero;
+      b.textContent = quero ? "Já está nos desejos" : "Pôr na lista de desejos";
+      return;
+    }
     const marcado = tenho.has(ref.dex);
     const atual = marcado ? escolhas[dexAtual][ref.dex] : null;
     const igual = atual?.id === ref.id && (atual.lang || "pt") === ref.lang;   // mesma carta, mesmo idioma
@@ -2371,16 +2544,28 @@ const Codigo = {
       const c = cardDe(id);
       if (c){ pintarCard(c); virar(c); }
     }
-    aviso(`${nome} adicionado ao ${DEXES[dexAtual].nome}.`);
+    const saiu = Desejos.realizado(ref);
+    aviso(`${nome} adicionado ao ${DEXES[dexAtual].nome}.` + (saiu ? " Saiu da lista de desejos." : ""));
     this.pintarBotao();
     $("#c-input").value = "";
     $("#c-input").focus();            // pronto para a próxima carta
+  },
+
+  desejar(){
+    const ref = this.ref;
+    if (!ref || Desejos.tem(ref)) return;
+    Desejos.adicionar(ref);
+    aviso(`${POKEMON.find(p => p[0] === ref.dex)[1]} na lista de desejos.`);
+    this.pintarBotao();
+    $("#c-input").value = "";
+    $("#c-input").focus();
   }
 };
 
 $("#codigo-abrir").addEventListener("click", () => Codigo.abrir());
 $("#c-form").addEventListener("submit", e => { e.preventDefault(); Codigo.buscar(); });
-$("#c-add").addEventListener("click", () => Codigo.adicionar());
+$("#c-add").addEventListener("click", () => Codigo.modo === "desejo" ? Codigo.desejar() : Codigo.adicionar());
+$("#c-desejo").addEventListener("click", () => Codigo.desejar());
 $("#c-fechar").addEventListener("click", () => Codigo.fechar());
 $("#codigo").addEventListener("click", e => { if (e.target.id === "codigo") Codigo.fechar(); });
 
@@ -2432,13 +2617,17 @@ cartaCodigo.addEventListener("pointermove", e=>{
     pintarHistorico();
 
     await lerEscolhas();   // TESTE: qual carta você escolheu para cada Pokémon
+    await Desejos.ler();
 
     montar();
     contar();
     grid.querySelectorAll(".card").forEach(pintarCard);
+    Desejos.preencherBusca();
+    Desejos.pintar();
 
     pronto = true;
-    ["#busca","#codigo-abrir","#geracao","#tipo","#sortear"].forEach(s => $(s).disabled = false);
+    ["#busca","#codigo-abrir","#geracao","#tipo","#sortear","#d-busca","#d-ver","#d-codigo"]
+      .forEach(s => $(s).disabled = false);
     status(true);
 
     if (await Salvo.ler(Nuvem.CODIGO)){
@@ -2500,6 +2689,166 @@ const Cartas = {
 };
 
 /* ============================================================
+   ABA DESEJOS: cartas específicas que você quer.
+   Cada uma é { id, img, lang, dex, em }: a mesma referência da
+   carta que você tem, mais o número do Pokémon e quando entrou
+   na lista. Sincroniza pela função pokedex_desejos, com o mesmo
+   código da coleção.
+   ============================================================ */
+
+let desejos = new Map();   // "me05-002:en" → { id, img, lang, dex, em }
+const chaveDesejo   = r => `${r.id}:${r.lang || "pt"}`;
+const semAcento     = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const nomeDoPokemon = id => POKEMON.find(p => p[0] === id)?.[1] ?? pad(id);
+
+const Desejos = {
+  LISTA:"pokedex.desejos.v1",
+  BASE:"pokedex.sync.base.desejos.v1",   // as chaves que a nuvem tinha na última sincronização
+  _t:0,
+  _pedindoSets:false,
+
+  /* aceita só o formato certo: vale para o que vem do aparelho, da nuvem e do backup */
+  limpar(d){
+    if (!d || typeof d.id !== "string" || !/^[^\s:]{1,40}$/.test(d.id)) return null;
+    if (d.lang !== "pt" && d.lang !== "en") return null;
+    const dex = Number(d.dex);
+    if (!Number.isInteger(dex) || dex < 1 || dex > TOTAL) return null;
+    const img = typeof d.img === "string" && /^https:\/\/assets\.tcgdex\.net\/\S{1,160}$/.test(d.img) ? d.img : null;
+    return { id:d.id, img, lang:d.lang, dex, em:Number(d.em) || 0 };
+  },
+
+  async ler(){
+    try{
+      const lista = JSON.parse(await Salvo.ler(this.LISTA) || "[]");
+      desejos = new Map(lista.map(d => this.limpar(d)).filter(Boolean).map(d => [chaveDesejo(d), d]));
+    }catch(e){}
+  },
+
+  /* como a coleção: espera 250ms, grava e manda para a nuvem */
+  salvar(){
+    clearTimeout(this._t);
+    this._t = setTimeout(async ()=>{
+      try{ await Salvo.gravar(this.LISTA, JSON.stringify([...desejos.values()])); status(true); }
+      catch(e){ status(false); }
+      Nuvem.sincronizar();
+    }, 250);
+  },
+
+  tem: ref => desejos.has(chaveDesejo(ref)),
+
+  adicionar(ref){
+    const d = this.limpar({ ...ref, lang:ref.lang || "pt", em:Date.now() });
+    if (!d) return;
+    desejos.set(chaveDesejo(d), d);
+    this.salvar();
+    this.pintar();
+  },
+
+  tirar(ref){
+    if (!desejos.delete(chaveDesejo(ref))) return false;
+    this.salvar();
+    this.pintar();
+    return true;
+  },
+
+  /* a carta entrou na coleção: se estava nos desejos, sai de lá */
+  realizado(ref){ return this.tirar({ id:ref.id, lang:ref.lang || "pt" }); },
+
+  /* Consegui! A carta vai para a Pokédex aberta por último (Fichário ou Em mãos) */
+  consegui(d){
+    const id = d.dex, dex = dexAtual;
+    escolhas[dex][id] = { id:d.id, img:d.img, lang:d.lang };
+    salvarEscolhas();
+    if (!tenho.has(id)) marcar(id);
+    else { const c = cardDe(id); if (c){ pintarCard(c); virar(c); } }
+    this.tirar(d);
+    Visor.fechar();
+    aviso(`${nomeDoPokemon(id)} marcado na Pokédex ${DEXES[dex].nome} e tirado da lista de desejos.`);
+  },
+
+  /* você já tem esta carta? outra carta do mesmo Pokémon? */
+  situacao(d){
+    const ids = Object.keys(DEXES);
+    const igual = ids.find(id => {
+      const e = colecoes[id].has(d.dex) ? escolhas[id][d.dex] : null;
+      return e?.id === d.id && (e.lang || "pt") === d.lang;
+    });
+    if (igual) return { texto:`Já está no ${DEXES[igual].nome}`, ja:true };
+    const onde = ids.filter(id => colecoes[id].has(d.dex)).map(id => DEXES[id].nome);
+    return { texto: onde.length ? `Tem outra carta dele: ${onde.join(" e ")}` : "Falta na Pokédex", ja:false };
+  },
+
+  pintar(){
+    const lista = [...desejos.values()].sort((a, b) => b.em - a.em);   // mais recentes primeiro
+    $("#d-total").textContent  = lista.length;
+    $("#d-rotulo").textContent = lista.length === 1 ? "carta na lista de desejos" : "cartas na lista de desejos";
+    $("#d-faltam").textContent = lista.filter(d => !Object.keys(DEXES).some(id => colecoes[id].has(d.dex))).length;
+    $("#desejos-vazio").hidden = lista.length > 0;
+
+    /* o nome da coleção vem da TCGdex: quando chegar, repinta com ele */
+    if (lista.length && !Escolha.sets && !this._pedindoSets){
+      this._pedindoSets = true;
+      Escolha.colecoes().then(() => this.pintar()).catch(() => {}).finally(() => this._pedindoSets = false);
+    }
+
+    $("#desejos-grid").replaceChildren(...lista.map(d => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "carta";
+      const nome = nomeDoPokemon(d.dex);
+      const im = new Image();
+      im.alt = nome; im.loading = "lazy"; im.decoding = "async";
+      b.append(im);
+      /* nenhuma imagem abriu: fica a arte oficial do Pokémon */
+      carregarImagem(im, urlsDaCarta(d, false), () => { b.classList.add("sem-imagem"); im.src = SPRITE(d.dex); });
+      const sit = this.situacao(d);
+      for (const [cls, txt] of [["c-num", Escolha.rotulo(d)], ["c-nome", nome],
+                                ["c-situacao" + (sit.ja ? " ja" : ""), sit.texto]]){
+        const s = document.createElement("span"); s.className = cls; s.textContent = txt; b.append(s);
+      }
+      b.addEventListener("click", () => Visor.abrirDesejo(d));
+      return b;
+    }));
+  },
+
+  preencherBusca(){
+    $("#d-pokemon").replaceChildren(...POKEMON.map(([id, nome]) => {
+      const o = document.createElement("option");
+      o.value = nome; o.textContent = pad(id);
+      return o;
+    }));
+  },
+
+  /* "pikachu", "25", "#0025" → o Pokémon */
+  acharPokemon(texto){
+    const t = semAcento(texto).trim();
+    if (!t) return null;
+    const n = t.match(/^#?0*(\d{1,4})$/);
+    if (n) return POKEMON.find(p => p[0] === +n[1]) || null;
+    return POKEMON.find(p => semAcento(p[1]) === t)
+        || POKEMON.find(p => semAcento(p[1]).startsWith(t))
+        || POKEMON.find(p => semAcento(p[1]).includes(t)) || null;
+  },
+
+  buscar(){
+    const p = this.acharPokemon($("#d-busca").value);
+    if (!p) return aviso("Não achei esse Pokémon. Tente o nome ou o número da Pokédex.");
+    $("#d-busca").value = "";
+    $("#d-busca").blur();
+    Escolha.abrir(p[0], "desejo");
+  }
+};
+
+$("#d-form").addEventListener("submit", e => { e.preventDefault(); Desejos.buscar(); });
+/* escolheu um nome na lista de sugestões: já abre as cartas dele
+   (digitando, não: "Mew" abriria antes de chegar em "Mewtwo") */
+$("#d-busca").addEventListener("input", e => {
+  if (e.inputType && e.inputType !== "insertReplacementText") return;
+  const t = semAcento(e.target.value).trim();
+  if (t && POKEMON.some(p => semAcento(p[1]) === t)) Desejos.buscar();
+});
+$("#d-codigo").addEventListener("click", () => Codigo.abrir("desejo"));
+
+/* ============================================================
    ABAS: Fichário e Em mãos (as duas Pokédex) e Cartas.
    As duas Pokédex usam a mesma grade: trocar de aba só troca
    qual lista é o "tenho" e repinta.
@@ -2510,21 +2859,25 @@ const ABA_KEY = "pokedex-do-j:aba";
 function abaSalva(){
   let a = null;
   try { a = localStorage.getItem(ABA_KEY); } catch (e) {}
-  return a === "maos" || a === "cartas" ? a : "fichario";   // "dex" (versão anterior) = Fichário
+  return a === "maos" || a === "cartas" || a === "desejos" ? a : "fichario";   // "dex" (versão anterior) = Fichário
 }
 
 function abrirAba(qual){
-  const cartas = qual === "cartas";
+  const cartas = qual === "cartas", desejo = qual === "desejos", dex = !cartas && !desejo;
   document.querySelectorAll(".chip[data-aba]").forEach(b =>
     b.setAttribute("aria-selected", String(b.dataset.aba === qual)));
-  $("#dex-topo").hidden = cartas;
-  $("#dex-wrap").hidden = cartas;
-  $("#sortear").hidden = cartas;
+  $("#dex-topo").hidden = !dex;
+  $("#dex-wrap").hidden = !dex;
+  $("#sortear").hidden = !dex;
   $("#cartas-topo").hidden = !cartas;
   $("#cartas-wrap").hidden = !cartas;
+  $("#desejos-topo").hidden = !desejo;
+  $("#desejos-wrap").hidden = !desejo;
 
   if (cartas){
     if (!Cartas.montado) Cartas.montar();
+  } else if (desejo){
+    Desejos.pintar();   // a situação de cada carta depende da coleção, que pode ter mudado
   } else if (qual !== dexAtual){
     dexAtual = qual;
     tenho = colecoes[qual];
