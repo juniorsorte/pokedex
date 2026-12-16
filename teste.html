@@ -626,6 +626,16 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
 .grande.carregou .v-img{opacity:1}
 .grande.carregou .v-arte{visibility:hidden}
 
+/* ---------- ADICIONAR PELO CÓDIGO DA CARTA ---------- */
+
+.btn-codigo{padding:10px 15px;font-size:13px}
+.c-topo{padding:0 22px}
+.c-barra{gap:8px}
+.c-barra .primario{padding:10px 16px;font-size:13px}
+.c-msg{padding:12px 4px 4px}
+.c-res{margin-top:4px}
+.grande.c-carta{width:min(210px,56vw);margin-bottom:12px}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -702,6 +712,7 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
 
     <div class="controls">
       <input type="search" id="busca" class="search" placeholder="Buscar por nome ou número…" autocomplete="off" disabled>
+      <button class="ghost btn-codigo" id="codigo-abrir" disabled>Código da carta</button>
       <div class="filters" role="tablist">
         <button class="chip" role="tab" data-filter="all" aria-selected="true">Todos</button>
         <button class="chip" role="tab" data-filter="own" aria-selected="false">Tenho</button>
@@ -826,6 +837,35 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
     <div class="e-pe">
       <small>Imagens: TCGdex (português) · reserva: pokemontcg.io e Limitless</small>
       <button class="ghost" id="e-sem">Sem carta específica</button>
+    </div>
+  </div>
+</div>
+
+<!-- TESTE: adicionar a carta digitando o código impresso nela -->
+<div class="modal" id="codigo" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="c-titulo">
+    <button class="fechar" id="c-fechar" aria-label="Fechar">×</button>
+    <div class="c-topo">
+      <div class="e-titulo" id="c-titulo">Adicionar pelo código</div>
+      <div class="e-sub" id="c-sub"></div>
+    </div>
+    <form class="e-barra c-barra" id="c-form">
+      <input type="search" id="c-input" class="search" placeholder="Ex.: PBL EN 002/084" aria-label="Código da carta"
+             autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="search">
+      <button class="primario" type="submit">Buscar</button>
+    </form>
+    <div class="e-msg c-msg" id="c-msg"></div>
+    <div class="c-res" id="c-res" hidden>
+      <div class="grande c-carta" id="c-carta">
+        <img class="v-arte" id="c-arte" alt="">
+        <img class="v-img" id="c-img" alt="">
+      </div>
+      <div class="s-num"  id="c-num"></div>
+      <div class="s-nome" id="c-nome"></div>
+      <div class="s-ger"  id="c-info"></div>
+      <div class="acoes">
+        <button class="primario" id="c-add">Adicionar</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1507,6 +1547,7 @@ $("#modal").addEventListener("click", e => { if (e.target.id === "modal") fechar
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
   /* fecha só a janela de cima: escolher a carta fica por cima da carta grande */
+  if (!$("#codigo").hidden){ Codigo.fechar(); return; }
   if (!$("#escolha").hidden){ Escolha.fechar(); return; }
   if (!$("#visor").hidden){ Visor.fechar(); return; }
   fecharModal();
@@ -2021,9 +2062,12 @@ const Escolha = {
     return lista;
   },
 
+  /* "Escuridão Absoluta · 002/084" (o total com os mesmos zeros do número,
+     como sai impresso) e "· EN" quando a carta é a versão em inglês */
   rotulo(ref){
     const set = setDaCarta(ref.id), s = this.sets?.[set], num = numDaCarta(ref.id);
-    return `${s?.nome ?? set} · ${num}${s?.total && /^\d+$/.test(num) ? "/" + s.total : ""}`;
+    const total = s?.total && /^\d+$/.test(num) ? "/" + String(s.total).padStart(num.length, "0") : "";
+    return `${s?.nome ?? set} · ${num}${total}${ref.lang === "en" ? " · EN" : ""}`;
   },
 
   async abrir(id){
@@ -2171,6 +2215,186 @@ grande.addEventListener("pointermove", e=>{
   soltar(grande);
 }));
 
+/* ---------- ADICIONAR PELO CÓDIGO IMPRESSO NA CARTA ----------
+   O canto de baixo da carta traz a sigla da coleção, o idioma e o
+   número: "PBL EN 002/084". A sigla aponta a coleção (o inverso de
+   TCG_SIGLA), o número aponta a carta e a carta diz qual é o Pokémon.
+   A imagem segue o idioma impresso. */
+
+const SIGLA_SET = Object.fromEntries(Object.entries(TCG_SIGLA).map(([set, sigla]) => [sigla, set]));
+const SIGLAS    = Object.keys(SIGLA_SET).sort((a, b) => b.length - a.length);   // "PBL" antes de "XY"
+const DICA_CODIGO = "O código fica no canto de baixo da carta: sigla, idioma e número. " +
+                    "Carta antiga, sem esse código? Toque no Pokémon e escolha a carta na lista.";
+
+/* "PBL EN 002/084", "PBL en002/084", "pbl 2", "MEW PT 151/165", "XY 1"
+   → { sigla, set, lang, num }  ou  { erro } */
+function lerCodigo(texto){
+  const t = texto.toUpperCase()
+    .replace(/\/\s*\d+\s*$/, "")          // o "/084" do total não ajuda a achar
+    .replace(/[^A-Z0-9]/g, "");           // espaços, pontos e traços
+  if (!t) return { erro:"vazio" };
+  const sigla = SIGLAS.find(s => t.startsWith(s));
+  if (!sigla) return { erro:"sigla", sigla:(texto.trim().split(/[\s\/.\-]+/)[0] || "").toUpperCase().slice(0, 6) };
+
+  let resto = t.slice(sigla.length), lang = "PT";
+  const idioma = resto.match(/^(EN|PT|ES|FR|DE|IT)(?=[A-Z]{0,4}\d)/);
+  if (idioma){ lang = idioma[1]; resto = resto.slice(2); }
+  if (!/^[A-Z]{0,4}\d+[A-Z]?$/.test(resto)) return { erro:"numero", sigla };
+  return { sigla, set:SIGLA_SET[sigla], lang, num:resto };
+}
+
+const Codigo = {
+  colecoes:new Map(),   // "pt:me05" → cartas da coleção (vale enquanto a página estiver aberta)
+  ref:null,             // a carta achada: { id, img, lang, dex }
+  vez:0,                // ignora a resposta de uma busca antiga
+
+  async cartasDaColecao(lang, set){
+    const k = lang + ":" + set;
+    if (!this.colecoes.has(k)){
+      const r = await fetch(`https://api.tcgdex.net/v2/${lang}/sets/${encodeURIComponent(set)}`);
+      if (r.status === 404){ this.colecoes.set(k, null); return null; }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      this.colecoes.set(k, (await r.json()).cards || []);
+    }
+    return this.colecoes.get(k);
+  },
+
+  /* procura no idioma da carta; se a coleção ou a carta não existir
+     nele, usa o outro idioma só para saber qual Pokémon é */
+  async achar(cod){
+    const pedido = cod.lang === "EN" ? "en" : "pt";
+    const ordem  = pedido === "en" ? ["en", "pt"] : ["pt", "en"];
+    let falhou = false;
+    for (const lang of ordem){
+      try{
+        const cartas = await this.cartasDaColecao(lang, cod.set);
+        if (!cartas) continue;
+        const c = cartas.find(c => String(c.localId).toUpperCase() === cod.num)
+               || (/^\d+$/.test(cod.num) && cartas.find(c => /^\d+$/.test(c.localId) && +c.localId === +cod.num));
+        if (!c) continue;
+        const r = await fetch(`https://api.tcgdex.net/v2/${lang}/cards/${encodeURIComponent(c.id)}`);
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        const d = await r.json();
+        if (!d.dexId?.length) return { erro:"nao-pokemon", nome:d.name };
+        return { id:d.id, img:lang === pedido ? (d.image ?? null) : null, lang:pedido, dex:d.dexId[0] };
+      }catch(e){ falhou = true; }
+    }
+    return { erro: falhou ? "rede" : "nao-achei" };
+  },
+
+  mensagem(texto){
+    const m = $("#c-msg");
+    m.textContent = texto; m.hidden = !texto;
+  },
+
+  abrir(){
+    $("#c-sub").textContent = `Pokédex ${DEXES[dexAtual].nome}`;
+    $("#c-input").value = "";
+    this.vez++; this.ref = null;
+    $("#c-res").hidden = true;
+    this.mensagem(DICA_CODIGO);
+    $("#codigo").hidden = false;
+    $("#c-input").focus();
+  },
+
+  fechar(){ $("#codigo").hidden = true; this.vez++; this.ref = null; },
+
+  async buscar(){
+    const cod = lerCodigo($("#c-input").value);
+    const vez = ++this.vez;
+    this.ref = null;
+    $("#c-res").hidden = true;
+
+    if (cod.erro === "vazio")  return this.mensagem("Digite o código da carta, por exemplo PBL EN 002/084.");
+    if (cod.erro === "sigla")  return this.mensagem(`Não conheço a sigla "${cod.sigla}". Confira as letras do canto de baixo da carta.`);
+    if (cod.erro === "numero") return this.mensagem(`Faltou o número da carta depois de ${cod.sigla}, por exemplo ${cod.sigla} 002.`);
+
+    this.mensagem(`Procurando ${cod.sigla} ${cod.num}…`);
+    const [, achou] = await Promise.all([Escolha.colecoes().catch(() => null), this.achar(cod)]);
+    if (vez !== this.vez) return;   // fechou ou buscou outra enquanto esperava
+
+    const colecao = Escolha.sets?.[cod.set]?.nome ?? cod.sigla;
+    if (achou.erro === "rede")        return this.mensagem("Não consegui buscar agora. Confira a internet e tente de novo.");
+    if (achou.erro === "nao-achei")   return this.mensagem(`Não achei a carta ${cod.num} em ${colecao} (${cod.sigla}). Confira o número.`);
+    if (achou.erro === "nao-pokemon") return this.mensagem(`${achou.nome || "Essa carta"} não é carta de Pokémon. A Pokédex guarda só Pokémon.`);
+    if (!POKEMON.some(p => p[0] === achou.dex))
+      return this.mensagem("Essa carta é de um Pokémon que ainda não está na Pokédex.");
+
+    this.ref = achou;
+    this.mostrar();
+  },
+
+  mostrar(){
+    const ref = this.ref;
+    const [id, nome, tipos] = POKEMON.find(p => p[0] === ref.dex);
+    const box = $("#c-carta");
+    box.style.setProperty("--c", CORES[tipos[0]]);
+    box.style.setProperty("--c2", CORES[tipos[1] ?? tipos[0]]);
+    box.classList.remove("carregou");
+    soltar(box);
+    $("#c-arte").src = SPRITE(id);
+    const img = $("#c-img");
+    img.removeAttribute("src");
+    carregarImagem(img, urlsDaCarta(ref, true), null, () => {
+      if (this.ref === ref) box.classList.add("carregou");
+    });
+
+    $("#c-num").textContent  = pad(id);
+    $("#c-nome").textContent = nome;
+    $("#c-info").textContent = Escolha.rotulo(ref);
+    this.pintarBotao();
+    this.mensagem("");
+    $("#c-res").hidden = false;
+  },
+
+  pintarBotao(){
+    const ref = this.ref, b = $("#c-add"), dex = DEXES[dexAtual].nome;
+    const marcado = tenho.has(ref.dex);
+    const atual = marcado ? escolhas[dexAtual][ref.dex] : null;
+    const igual = atual?.id === ref.id && (atual.lang || "pt") === ref.lang;   // mesma carta, mesmo idioma
+    b.disabled = igual;
+    b.textContent = igual   ? `Já está no ${dex}`
+                  : atual   ? "Trocar por esta carta"
+                  : marcado ? "Usar esta carta"
+                  :           `Adicionar ao ${dex}`;
+  },
+
+  adicionar(){
+    const ref = this.ref;
+    if (!ref) return;
+    const id = ref.dex;
+    const nome = POKEMON.find(p => p[0] === id)[1];
+    escolhas[dexAtual][id] = { id:ref.id, img:ref.img, lang:ref.lang };
+    salvarEscolhas();
+    if (!tenho.has(id)) marcar(id);   // marca, pinta já com a carta e vira
+    else {
+      const c = cardDe(id);
+      if (c){ pintarCard(c); virar(c); }
+    }
+    aviso(`${nome} adicionado ao ${DEXES[dexAtual].nome}.`);
+    this.pintarBotao();
+    $("#c-input").value = "";
+    $("#c-input").focus();            // pronto para a próxima carta
+  }
+};
+
+$("#codigo-abrir").addEventListener("click", () => Codigo.abrir());
+$("#c-form").addEventListener("submit", e => { e.preventDefault(); Codigo.buscar(); });
+$("#c-add").addEventListener("click", () => Codigo.adicionar());
+$("#c-fechar").addEventListener("click", () => Codigo.fechar());
+$("#codigo").addEventListener("click", e => { if (e.target.id === "codigo") Codigo.fechar(); });
+
+/* a carta achada também inclina com o dedo ou o mouse */
+const cartaCodigo = $("#c-carta");
+cartaCodigo.addEventListener("pointermove", e=>{
+  cartaCodigo.classList.add("mexendo");
+  inclinar(cartaCodigo, cartaCodigo, e, 26);
+});
+["pointerleave","pointerup","pointercancel"].forEach(t => cartaCodigo.addEventListener(t, ()=>{
+  cartaCodigo.classList.remove("mexendo");
+  soltar(cartaCodigo);
+}));
+
 /* ============================================================
    INÍCIO
    ============================================================ */
@@ -2214,7 +2438,7 @@ grande.addEventListener("pointermove", e=>{
     grid.querySelectorAll(".card").forEach(pintarCard);
 
     pronto = true;
-    ["#busca","#geracao","#tipo","#sortear"].forEach(s => $(s).disabled = false);
+    ["#busca","#codigo-abrir","#geracao","#tipo","#sortear"].forEach(s => $(s).disabled = false);
     status(true);
 
     if (await Salvo.ler(Nuvem.CODIGO)){
