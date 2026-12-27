@@ -1056,7 +1056,7 @@ const Salvo = {
 
 /* ============================================================
    A POKÉDEX — uma lista só, o Fichário.
-   (A aba Em mãos saiu daqui; o site principal ainda tem.)
+   (Já houve uma segunda, Em mãos.)
    ============================================================ */
 
 const DEXES = {
@@ -1202,9 +1202,6 @@ const Nuvem = {
     }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
 
     for (const { BASE } of Object.values(DEXES)) await Salvo.gravar(BASE, "[]");
-    /* o site principal divide este armazenamento e ainda sincroniza o Em mãos:
-       com código novo, a base dele também recomeça */
-    await Salvo.gravar("pokedex.sync.base.maos.v1", "[]");
     await Salvo.gravar(Desejos.BASE, "[]");
     await Salvo.gravar(this.CODIGO, codigo);
     await this.sincronizar();
@@ -2019,7 +2016,7 @@ const TCG_EN = {"30th":"me55","30th-c":"me55c","base1":"base1","base2":"base2","
 const TCG_SIGLA = {"30th":"30C","bw1":"BLW","bw10":"PLB","bw11":"LTR","bw3":"NVI","bw4":"NXD","bw5":"DEX","bw6":"DRX","bw7":"BCR","bw8":"PLS","bw9":"PLF","cel25":"CEL","dc1":"DCR","det1":"DET","dp1":"DP","dv1":"DRV","g1":"GEN","hgss1":"HS","hgss2":"UL","me01":"MEG","me02":"PFL","me02.5":"ASC","me03":"POR","me04":"CRI","me05":"PBL","me06":"DLR","mee":"MEE","mep":"MEP","sm1":"SUM","sm10":"UNB","sm11":"UNM","sm115":"HIF","sm12":"CEC","sm2":"GRI","sm3":"BUS","sm3.5":"SLG","sm4":"CIN","sm5":"UPR","sm6":"FLI","sm7":"CES","sm7.5":"DRM","sm8":"LOT","sm9":"TEU","smp":"SMP","sv01":"SVI","sv02":"PAL","sv03":"OBF","sv03.5":"MEW","sv04":"PAR","sv04.5":"PAF","sv05":"TEF","sv06":"TWM","sv06.5":"SFA","sv07":"SCR","sv08":"SSP","sv08.5":"PRE","sv09":"JTG","sv10":"DRI","sv10.5b":"BLK","sv10.5w":"WHT","sve":"SVE","svp":"SVP","swsh1":"SSH","swsh10":"ASR","swsh10.5":"PGO","swsh11":"LOR","swsh12":"SIT","swsh12.5":"CRZ","swsh2":"RCL","swsh3":"DAA","swsh3.5":"CPA","swsh4":"VIV","swsh4.5":"SHF","swsh5":"BST","swsh6":"CRE","swsh7":"EVS","swsh8":"FST","swsh9":"BRS","xy0":"KSS","xy1":"XY","xy10":"FCO","xy11":"STS","xy12":"EVO","xy2":"FLF","xy3":"FFI","xy4":"PHF","xy5":"PRC","xy6":"ROS","xy7":"AOR","xy8":"BKT","xy9":"BKP"};
 
 /* { fichario:{ 25:{id:"sv03.5-025", img:"https://assets.tcgdex.net/pt/sv/sv03.5/025"} }, maos:{…} } */
-let escolhas = { fichario:{}, maos:{} };   // maos: só o site principal usa; fica guardado para não apagar o dele
+let escolhas = { fichario:{}, maos:{} };   // maos: da antiga aba Em mãos; só fica guardado
 
 async function lerEscolhas(){
   try{
