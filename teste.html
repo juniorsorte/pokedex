@@ -710,7 +710,6 @@ body.modo-cor .card.own .silh{background-color:rgba(255,255,255,.94);filter:drop
 
     <div class="abas filters" role="tablist" aria-label="Seções">
       <button class="chip" role="tab" id="aba-fichario" data-aba="fichario" aria-selected="true">Fichário</button>
-      <button class="chip" role="tab" id="aba-maos" data-aba="maos" aria-selected="false">Em mãos</button>
       <button class="chip" role="tab" id="aba-cartas" data-aba="cartas" aria-selected="false">Cartas</button>
       <button class="chip" role="tab" id="aba-desejos" data-aba="desejos" aria-selected="false">Desejos</button>
     </div>
@@ -1056,17 +1055,15 @@ const Salvo = {
 };
 
 /* ============================================================
-   DUAS POKÉDEX — Fichário (a de sempre) e Em mãos.
-   Cada uma tem a sua lista; "tenho" é sempre a da aba aberta.
-   O Fichário mantém as chaves antigas: nada a migrar.
+   A POKÉDEX — uma lista só, o Fichário.
+   (A aba Em mãos saiu daqui; o site principal ainda tem.)
    ============================================================ */
 
 const DEXES = {
-  fichario:{ nome:"Fichário", COLECAO:"pokedex.colecao.v1",      BASE:"pokedex.sync.base.v1",      sufixo:""     },
-  maos:    { nome:"Em mãos",  COLECAO:"pokedex.colecao.maos.v1", BASE:"pokedex.sync.base.maos.v1", sufixo:"MAOS" }
+  fichario:{ nome:"Fichário", COLECAO:"pokedex.colecao.v1",      BASE:"pokedex.sync.base.v1",      sufixo:"" }
 };
 let dexAtual = "fichario";
-const colecoes = { fichario:new Set(), maos:new Set() };
+const colecoes = { fichario:new Set() };
 
 /* troca a lista inteira de uma Pokédex, mantendo "tenho" apontado para a aberta */
 function trocarColecao(id, set){
@@ -1205,11 +1202,14 @@ const Nuvem = {
     }catch(e){ return aviso("Não consegui conectar. Tente de novo."); }
 
     for (const { BASE } of Object.values(DEXES)) await Salvo.gravar(BASE, "[]");
+    /* o site principal divide este armazenamento e ainda sincroniza o Em mãos:
+       com código novo, a base dele também recomeça */
+    await Salvo.gravar("pokedex.sync.base.maos.v1", "[]");
     await Salvo.gravar(Desejos.BASE, "[]");
     await Salvo.gravar(this.CODIGO, codigo);
     await this.sincronizar();
     if (novo) prompt("Sincronização ligada. Copie este código e cole no outro aparelho:", this.bonito(codigo));
-    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${colecoes.maos.size} em mãos, ${desejos.size} nos desejos.`);
+    else aviso(`Aparelho ligado: ${colecoes.fichario.size} no Fichário, ${desejos.size} nos desejos.`);
   }
 };
 
@@ -1471,7 +1471,7 @@ grid.addEventListener("pointerout", e=>{
   if (c && !c.contains(e.relatedTarget)){ cancelAnimationFrame(quadroBrilho); soltar(c); }
 });
 
-/* só os chips de filtro: os de aba (Fichário, Em mãos, Cartas) têm a mesma classe */
+/* só os chips de filtro: os de aba (Fichário, Cartas, Desejos) têm a mesma classe */
 document.querySelectorAll(".chip[data-filter]").forEach(chip=>{
   chip.addEventListener("click", ()=>{
     filtro.estado = chip.dataset.filter;
@@ -1925,14 +1925,13 @@ window.addEventListener("online", ()=> Nuvem.sincronizar());
 
 /* ---------- BACKUP ---------- */
 
-/* "tenho" no backup é sempre o Fichário (era a única lista até a versão 2) */
+/* "tenho" no backup é sempre o Fichário */
 const emOrdem = s => [...s].sort((a,b)=>a-b);
-const resumoDex = (id, n) => id === "maos" ? `${n} em mãos` : `${n} no Fichário`;
 
 $("#exportar").addEventListener("click", ()=>{
   const backup = { app:"pokedex-do-j", versao:3, exportadoEm:new Date().toISOString(),
                    total:colecoes.fichario.size, tenho:emOrdem(colecoes.fichario),
-                   maos:emOrdem(colecoes.maos), sorteios, cartas:escolhas,
+                   sorteios, cartas:{ fichario:escolhas.fichario },
                    desejos:[...desejos.values()] };
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:"application/json"}));
   const a = document.createElement("a");
@@ -1940,7 +1939,7 @@ $("#exportar").addEventListener("click", ()=>{
   a.download = `pokedex-do-j-${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  aviso(`Backup exportado: ${resumoDex("fichario", colecoes.fichario.size)}, ${resumoDex("maos", colecoes.maos.size)}.`);
+  aviso(`Backup exportado: ${colecoes.fichario.size} no Fichário, ${desejos.size} nos desejos.`);
 });
 
 $("#importar").addEventListener("click", ()=> $("#arquivo").click());
@@ -1954,9 +1953,8 @@ $("#arquivo").addEventListener("change", async e=>{
     if (!Array.isArray(lista)) throw new Error();
     const limpar = l => l.map(Number).filter(n => Number.isInteger(n) && n > 0);
 
-    /* backup antigo (versão 2 ou lista pura) só tem o Fichário: Em mãos fica como está */
+    /* backup antigo pode trazer a lista Em mãos: aqui ela é ignorada */
     const novas = { fichario:limpar(lista) };
-    if (Array.isArray(d.maos)) novas.maos = limpar(d.maos);
 
     const trocas = Object.entries(novas).map(([id, ids]) =>
       `${DEXES[id].nome}: ${colecoes[id].size} agora → ${ids.length} do backup`);
@@ -1987,7 +1985,7 @@ $("#arquivo").addEventListener("change", async e=>{
     }
 
     repintar();
-    aviso(`Coleção restaurada: ${Object.entries(novas).map(([id, ids]) => resumoDex(id, ids.length)).join(", ")}.`);
+    aviso(`Coleção restaurada: ${novas.fichario.length} no Fichário.`);
   }catch(err){
     aviso("Arquivo inválido. Use um JSON exportado por aqui.");
   }finally{ e.target.value = ""; }
@@ -2021,7 +2019,7 @@ const TCG_EN = {"30th":"me55","30th-c":"me55c","base1":"base1","base2":"base2","
 const TCG_SIGLA = {"30th":"30C","bw1":"BLW","bw10":"PLB","bw11":"LTR","bw3":"NVI","bw4":"NXD","bw5":"DEX","bw6":"DRX","bw7":"BCR","bw8":"PLS","bw9":"PLF","cel25":"CEL","dc1":"DCR","det1":"DET","dp1":"DP","dv1":"DRV","g1":"GEN","hgss1":"HS","hgss2":"UL","me01":"MEG","me02":"PFL","me02.5":"ASC","me03":"POR","me04":"CRI","me05":"PBL","me06":"DLR","mee":"MEE","mep":"MEP","sm1":"SUM","sm10":"UNB","sm11":"UNM","sm115":"HIF","sm12":"CEC","sm2":"GRI","sm3":"BUS","sm3.5":"SLG","sm4":"CIN","sm5":"UPR","sm6":"FLI","sm7":"CES","sm7.5":"DRM","sm8":"LOT","sm9":"TEU","smp":"SMP","sv01":"SVI","sv02":"PAL","sv03":"OBF","sv03.5":"MEW","sv04":"PAR","sv04.5":"PAF","sv05":"TEF","sv06":"TWM","sv06.5":"SFA","sv07":"SCR","sv08":"SSP","sv08.5":"PRE","sv09":"JTG","sv10":"DRI","sv10.5b":"BLK","sv10.5w":"WHT","sve":"SVE","svp":"SVP","swsh1":"SSH","swsh10":"ASR","swsh10.5":"PGO","swsh11":"LOR","swsh12":"SIT","swsh12.5":"CRZ","swsh2":"RCL","swsh3":"DAA","swsh3.5":"CPA","swsh4":"VIV","swsh4.5":"SHF","swsh5":"BST","swsh6":"CRE","swsh7":"EVS","swsh8":"FST","swsh9":"BRS","xy0":"KSS","xy1":"XY","xy10":"FCO","xy11":"STS","xy12":"EVO","xy2":"FLF","xy3":"FFI","xy4":"PHF","xy5":"PRC","xy6":"ROS","xy7":"AOR","xy8":"BKT","xy9":"BKP"};
 
 /* { fichario:{ 25:{id:"sv03.5-025", img:"https://assets.tcgdex.net/pt/sv/sv03.5/025"} }, maos:{…} } */
-let escolhas = { fichario:{}, maos:{} };
+let escolhas = { fichario:{}, maos:{} };   // maos: só o site principal usa; fica guardado para não apagar o dele
 
 async function lerEscolhas(){
   try{
@@ -2669,8 +2667,7 @@ cartaCodigo.addEventListener("pointermove", e=>{
     $("#tipo").insertAdjacentHTML("beforeend",
       tipos.map(t => `<option value="${t}">${TIPO_PT[t] ?? t}</option>`).join(""));
 
-    /* 3. as duas coleções (Fichário e Em mãos) e o histórico de sorteios.
-       trocarColecao aponta "tenho" para a da aba aberta. */
+    /* 3. a coleção e o histórico de sorteios */
     for (const [id, { COLECAO }] of Object.entries(DEXES)){
       const salva = await Salvo.ler(COLECAO);
       trocarColecao(id, new Set(salva ? JSON.parse(salva) : []));
@@ -2818,7 +2815,7 @@ const Desejos = {
   /* a carta entrou na coleção: se estava nos desejos, sai de lá */
   realizado(ref){ return this.tirar({ id:ref.id, lang:ref.lang || "pt" }); },
 
-  /* Consegui! A carta vai para a Pokédex aberta por último (Fichário ou Em mãos) */
+  /* Consegui! A carta vai para o Fichário */
   consegui(d){
     const id = d.dex, dex = dexAtual;
     escolhas[dex][id] = { id:d.id, img:d.img, lang:d.lang };
@@ -2913,9 +2910,7 @@ $("#d-busca").addEventListener("input", e => {
 $("#d-codigo").addEventListener("click", () => Codigo.abrir("desejo"));
 
 /* ============================================================
-   ABAS: Fichário e Em mãos (as duas Pokédex) e Cartas.
-   As duas Pokédex usam a mesma grade: trocar de aba só troca
-   qual lista é o "tenho" e repinta.
+   ABAS: Fichário (a Pokédex), Cartas e Desejos.
    ============================================================ */
 
 const ABA_KEY = "pokedex-do-j:aba";
@@ -2923,7 +2918,7 @@ const ABA_KEY = "pokedex-do-j:aba";
 function abaSalva(){
   let a = null;
   try { a = localStorage.getItem(ABA_KEY); } catch (e) {}
-  return a === "maos" || a === "cartas" || a === "desejos" ? a : "fichario";   // "dex" (versão anterior) = Fichário
+  return a === "cartas" || a === "desejos" ? a : "fichario";   // "dex" e "maos" (versões anteriores) = Fichário
 }
 
 function abrirAba(qual){
